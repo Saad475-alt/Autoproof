@@ -1,0 +1,21 @@
+﻿{% load static %}
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Organisations - AutoProof</title><link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}"></head>
+<body>
+  <main class="content create-content">
+    <div class="welcome-row create-heading"><div><p class="eyebrow">ACTEURS PROFESSIONNELS</p><h1>Organisations<span>.</span></h1><p class="intro">L&rsquo;administrateur examine les justificatifs ; leur contenu reste hors blockchain.</p></div></div>
+    {% for message in messages %}<div class="success-message">{{ message }}</div>{% endfor %}
+    <form method="post" enctype="multipart/form-data" class="create-user-form">
+      {% csrf_token %}{% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
+      <section class="form-section"><div class="form-section-title"><span>01</span><div><h2>Ajouter une organisation</h2><p>Un administrateur doit valider l&rsquo;organisation avant de lui affecter un r&ocirc;le professionnel.</p></div></div><div class="form-grid">
+        {% for field in form %}<div class="field-wrap"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<b>*</b>{% endif %}</label>{{ field }}{% if field.help_text %}<small class="field-help">{{ field.help_text }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}
+      </div><p class="security-note">Le justificatif est conserv&eacute; dans un dossier priv&eacute; jusqu&rsquo;&agrave; la v&eacute;rification. Seule son empreinte SHA-256 reste apr&egrave;s validation.</p></section>
+      <div class="form-actions"><a class="cancel-button" href="{% url 'gestionUtilisateur:user_management' %}">Utilisateurs</a><button class="primary-button" type="submit">Ajouter en attente</button></div>
+    </form>
+    <section class="panel" style="margin-top:20px"><div class="panel-heading"><div><p class="eyebrow">REGISTRE</p><h2>Organisations enregistr&eacute;es</h2></div><span class="tag">{{ organisations|length }}</span></div><div class="table-scroll"><table class="user-table"><thead><tr><th>ORGANISATION</th><th>TYPE</th><th>ETAT</th><th>EMPREINTE / ACTION</th></tr></thead><tbody>
+      {% for organisation in organisations %}<tr><td><strong>{{ organisation.nom }}</strong><small>{{ organisation.numero_enregistrement|default:"Num&eacute;ro non renseign&eacute;" }}</small></td><td>{{ organisation.get_type_display }}</td><td>{{ organisation.get_statut_display }}</td><td>{% if organisation.justificatif_prive %}<a href="{% url 'gestionUtilisateur:private_organization_document' organisation.pk %}">T&eacute;l&eacute;charger le justificatif priv&eacute;</a><br>{% endif %}{% if organisation.statut != 'verifiee' %}<form method="post" action="{% url 'gestionUtilisateur:organization_verify' organisation.pk %}">{% csrf_token %}<button class="verify-organization" type="submit">Valider</button></form>{% else %}SHA-256 &middot; {{ organisation.empreinte_justificatif|slice:":16" }}{% endif %}</td></tr>{% empty %}<tr><td colspan="4">Aucune organisation enregistr&eacute;e.</td></tr>{% endfor %}
+    </tbody></table></div></section>
+  </main>
+</body>
+</html>

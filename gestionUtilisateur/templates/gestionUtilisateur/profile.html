@@ -1,0 +1,77 @@
+{% load static navigation %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon profil — AutoProof</title>
+  <link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'gestionUtilisateur:dashboard' %}"><span class="brand-mark">↗</span><span class="brand-name">autoproof<small>PASSEPORT VÉHICULE</small></span></a>
+      {% menu_principal %}
+      <div class="sidebar-bottom"><div class="side-note"><span>⬡</span><strong>Identité blockchain</strong><p>Votre adresse de portefeuille reste inchangée ici. Son association doit être prouvée par une signature.</p></div></div>
+    </aside>
+    <main class="workspace">
+      <header class="topbar"><div class="crumb"><a href="{% url 'gestionUtilisateur:dashboard' %}">Mon espace</a><span>›</span>Mon profil</div><div class="user-menu"><span class="role-pill">{{ utilisateur.get_role_display }}</span></div></header>
+      <section class="content create-content">
+        <div class="welcome-row create-heading"><div><p class="eyebrow">COMPTE ET SÉCURITÉ</p><h1>Mon profil<span>.</span></h1><p class="intro">Mettez à jour vos coordonnées et gérez l’accès à votre compte.</p></div></div>
+        {% for message in messages %}<div class="success-message">{{ message }}</div>{% endfor %}
+        <form method="post" class="create-user-form" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
+          <section class="form-section">
+            <div class="form-section-title"><span>01</span><div><h2>Coordonnées personnelles</h2><p>Ces coordonnées restent dans la base de l’application.</p></div></div>
+            <div class="form-grid">
+              {% for field in form %}<div class="field-wrap"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<b>*</b>{% endif %}</label>{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}
+            </div>
+          </section>
+          <section class="form-section">
+            <div class="form-section-title"><span>02</span><div><h2>Portefeuille blockchain</h2><p>L’adresse enregistrée n’est pas modifiable depuis ce formulaire.</p></div></div>
+            <div class="form-grid"><div class="field-wrap field-wide"><label>Adresse enregistrée</label><input type="text" value="{{ utilisateur.adresse_blockchain|default:'Aucune adresse liée' }}" readonly aria-readonly="true"><small id="wallet-status" class="field-help">{% if utilisateur.portefeuille_verifie %}Portefeuille vérifié par signature{% else %}Liez le portefeuille en signant un défi temporaire. Aucune transaction n’est envoyée et votre clé privée reste dans le portefeuille.{% endif %}</small><button id="wallet-link" class="primary-button" type="button">{% if utilisateur.portefeuille_verifie %}Vérifier un autre portefeuille{% else %}Lier MetaMask par signature{% endif %}</button></div></div>
+          </section>
+          <div class="form-actions"><a class="cancel-button" href="{% url 'gestionUtilisateur:dashboard' %}">Retour</a><button class="primary-button" type="submit">Enregistrer les modifications</button></div>
+        </form>
+        <section class="profile-panel" style="margin-top:18px"><div class="profile-copy"><p class="eyebrow">SÉCURITÉ</p><h2>Mot de passe</h2><p>Changez le mot de passe utilisé pour vous connecter.</p></div><a class="cancel-button" href="{% url 'gestionUtilisateur:password_change' %}">Changer mon mot de passe</a></section>
+        <footer>AutoProof · Votre rôle et votre identifiant blockchain ne peuvent pas être changés depuis cette page.</footer>
+      </section>
+    </main>
+  </div>
+  <script>
+    const linkButton = document.getElementById('wallet-link');
+    linkButton.addEventListener('click', async () => {
+      const status = document.getElementById('wallet-status');
+      try {
+        if (!window.ethereum) throw new Error('MetaMask n’est pas disponible dans ce navigateur.');
+        linkButton.disabled = true;
+        const accounts = await window.ethereum.request({method: 'eth_requestAccounts'});
+        const address = accounts[0];
+        const challengeResponse = await fetch("{% url 'gestionUtilisateur:wallet_challenge' %}");
+        const challenge = await challengeResponse.json();
+        if (!challengeResponse.ok) throw new Error(challenge.error || 'Impossible de créer le défi.');
+        const signature = await window.ethereum.request({
+          method: 'personal_sign',
+          params: ['0x' + Array.from(new TextEncoder().encode(challenge.message), b => b.toString(16).padStart(2, '0')).join(''), address]
+        });
+        const chainId = Number.parseInt(await window.ethereum.request({method: 'eth_chainId'}), 16);
+        const csrf = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+        const response = await fetch("{% url 'gestionUtilisateur:wallet_verify' %}", {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+          body: JSON.stringify({address, signature, chain_id: chainId})
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'La vérification a échoué.');
+        status.textContent = `Portefeuille vérifié : ${result.address} (réseau ${result.chain_id})`;
+        linkButton.textContent = 'Portefeuille lié';
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        linkButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

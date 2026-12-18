@@ -1,0 +1,35 @@
+﻿{% extends 'voitures/base.html' %}{% block title %}Restaurer le passeport{% endblock %}{% block content %}
+<a class="back" href="{% url 'voitures:detail' voiture.pk %}">Retour au passeport</a>
+<div class="page-heading"><div><div class="eyebrow">RÉSEAU LOCAL</div><h1>Restaurer le passeport<span>.</span></h1><p>{{ voiture.marque }} {{ voiture.modele }} · VIN {{ voiture.vin }}</p></div></div>
+<section class="panel"><h2>Le véhicule existe dans AutoProof, mais pas sur le contrat connecté.</h2><p>Cette opération réinscrit son identité et son kilométrage actuels sur le contrat. Elle conserve sa fiche existante. À utiliser après une réinitialisation du réseau local.</p>
+{% if erreur %}<div class="flash error">{{ erreur }}</div>{% endif %}
+<form method="post" id="restore-form" data-contract="{{ contrat }}" data-wallet="{{ wallet }}" data-chain-id="{{ chain_id }}" data-selector="{{ selector }}" data-role-id="{{ role_id }}" data-role-selector="{{ role_check_selector }}" data-vin-hash="{{ vin_hash }}" data-owner="{{ owner }}" data-year="{{ annee }}" data-km="{{ kilometrage }}" data-marque="{{ marque }}" data-modele="{{ modele }}" data-vin="{{ voiture.vin }}">
+{% csrf_token %}<input type="hidden" name="transaction_hash" id="transaction_hash">
+<div class="form-actions"><a class="button secondary" href="{% url 'voitures:detail' voiture.pk %}">Annuler</a><button class="button primary" id="restore-button" type="submit">Réinscrire avec MetaMask</button></div></form></section>
+<script>
+const form=document.getElementById('restore-form');
+form.addEventListener('submit',async event=>{
+  if(form.dataset.submitted==='true')return;
+  event.preventDefault();const button=document.getElementById('restore-button');
+  try{
+    if(!window.ethereum)throw new Error('MetaMask est requis.');
+    const [from]=await window.ethereum.request({method:'eth_requestAccounts'});
+    if(from.toLowerCase()!==form.dataset.wallet.toLowerCase())throw new Error('Connectez le portefeuille lié au compte AutoProof.');
+    const chainId=Number.parseInt(await window.ethereum.request({method:'eth_chainId'}),16);
+    if(chainId!==Number(form.dataset.chainId))throw new Error('Sélectionnez le réseau du véhicule.');
+    const roleData='0x'+form.dataset.roleSelector+from.replace(/^0x/,'').toLowerCase().padStart(64,'0')+BigInt(form.dataset.roleId).toString(16).padStart(64,'0');
+    const roleResult=await window.ethereum.request({method:'eth_call',params:[{to:form.dataset.contract,data:roleData},'latest']});
+    if(BigInt(roleResult)===0n)throw new Error('Le contrat ne reconnait pas votre role professionnel sur ce deploiement. Connectez-vous comme administrateur AutoProof, ouvrez Gestion des utilisateurs et republiez le role de ce garage sur le contrat actuel. Revenez ensuite ici avec le portefeuille du garage.');
+    const sha=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
+    const vin=form.dataset.vin.trim().toUpperCase();
+    const metadata={annee:Number(form.dataset.year),kilometrage:Number(form.dataset.km),marque:form.dataset.marque.trim(),modele:form.dataset.modele.trim(),vin};
+    const metadataHash=await sha(JSON.stringify(metadata));
+    const word=value=>value.replace(/^0x/,'').toLowerCase().padStart(64,'0');
+    const data='0x'+form.dataset.selector+form.dataset.vinHash+word(form.dataset.owner)+metadataHash+BigInt(metadata.kilometrage).toString(16).padStart(64,'0');
+    button.disabled=true;button.textContent='Confirmez dans MetaMask...';
+    const tx=await window.ethereum.request({method:'eth_sendTransaction',params:[{from,to:form.dataset.contract,data,gas:'0x1E8480'}]});
+    document.getElementById('transaction_hash').value=tx;form.dataset.submitted='true';form.submit();
+  }catch(error){button.disabled=false;button.textContent='Réinscrire avec MetaMask';window.alert(error.message);}
+});
+</script>{% endblock %}
+

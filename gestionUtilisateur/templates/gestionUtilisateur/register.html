@@ -1,0 +1,89 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demande de compte — AutoProof</title>
+  <link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}">
+  <style>
+    .register-prompt{margin:20px 0 8px;color:#71847b;font-size:12px;text-align:center}
+    .register-prompt a{color:#347d60;font-weight:700;text-decoration:none}
+    .register-form label{display:block;margin:15px 0 6px;color:#36574d;font-size:12px;font-weight:600}
+    .register-form input,.register-form select{width:100%;min-height:42px;padding:10px 12px;border:1px solid #dfe8e3;border-radius:8px;font:inherit}
+    .register-form .field-help,.register-form .field-error{display:block;margin-top:5px;color:#82928a;font-size:10px;line-height:1.5}
+    .register-form .field-error{color:#b64a40}.registration-field[hidden]{display:none}.registration-field input[type=checkbox]{width:auto;min-height:0}.registration-field input[type=search]{margin-bottom:8px}.register-form .primary-button{width:100%;margin-top:20px}
+  </style>
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <a class="brand login-brand" href="{% url 'gestionUtilisateur:login' %}"><span class="brand-mark">↗</span><span class="brand-name">autoproof<small>PASSEPORT VÉHICULE</small></span></a>
+    <p class="eyebrow">INSCRIPTION AUTOProof</p>
+    <h1>Créer un compte<span>.</span></h1>
+    <p class="intro">Choisissez votre rôle et envoyez une demande. Un administrateur devra la valider avant toute connexion.</p>
+    <form method="post" enctype="multipart/form-data" class="register-form" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="registration-field" data-field="{{ field.name }}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {% if field.name == "organisation" %}<input id="recherche_organisation" type="search" placeholder="Rechercher par nom…" aria-label="Rechercher une organisation">{% endif %}
+        {{ field }}
+        {% if field.help_text %}<small class="field-help">{{ field.help_text|safe }}</small>{% endif %}
+        {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+      {% endfor %}
+      <button class="primary-button" type="submit">Envoyer ma demande <span>→</span></button>
+    </form>
+    <p class="register-prompt">Les organisations répertoriées sont des références publiques : elles ne sont pas certifiées par AutoProof. La validation de votre organisation et de votre rattachement est effectuée par un administrateur.</p>
+    <p class="register-prompt">Votre compte restera inactif jusqu’à la validation de votre demande. Un e-mail vous sera envoyé après approbation.</p>
+    <p class="register-prompt">Vous avez déjà un compte ? <a href="{% url 'gestionUtilisateur:login' %}">Se connecter</a></p>
+  </main>
+  <script>
+    (function () {
+      const role = document.getElementById("id_role");
+      const select = document.getElementById("id_organisation");
+      const search = document.getElementById("recherche_organisation");
+      const nouveau = document.getElementById("id_nouvelle_organisation");
+      const fields = (names, show) => names.forEach(name => {
+        const el = document.querySelector('[data-field="' + name + '"]');
+        if (el) el.hidden = !show;
+      });
+      const types = {
+        garage_agree:"garage", centre_controle:"controle",
+        constructeur_importateur:"constructeur", assureur:"assureur"
+      };
+      const orgTypes = {};
+      const orgStatuses = {};
+      {% for org in form.fields.organisation.queryset %}
+        orgTypes["{{ org.pk }}"] = "{{ org.type }}";
+        orgStatuses["{{ org.pk }}"] = "{{ org.statut }}";
+      {% endfor %}
+      // Le champ select garde les choix vérifiés fournis par le serveur.
+      const original = Array.from(select.options).map(o => ({value:o.value, text:o.textContent}));
+      function update() {
+        const expected = types[role.value];
+        const isNew = Boolean(expected && nouveau.checked);
+        fields(["organisation", "nouvelle_organisation"], Boolean(expected));
+        fields(["nom_organisation", "numero_enregistrement_organisation", "justificatif_organisation"], isNew);
+        fields(["justificatif_rattachement"], Boolean(expected && !isNew));
+        search.hidden = isNew;
+        select.hidden = isNew;
+        select.disabled = isNew;
+        const oldValue = select.value;
+        const q = search.value.trim().toLocaleLowerCase("fr");
+        select.replaceChildren();
+        original.forEach(o => {
+          if (o.value && (orgTypes[o.value] !== expected || !o.text.toLocaleLowerCase("fr").includes(q))) return;
+          const option = new Option(o.text, o.value);
+          select.add(option);
+        });
+        if (Array.from(select.options).some(o => o.value === oldValue)) select.value = oldValue;
+      }
+      role.addEventListener("change", () => { select.value = ""; search.value = ""; nouveau.checked = false; update(); });
+      nouveau.addEventListener("change", update);
+      search.addEventListener("input", update);
+      select.addEventListener("change", update);
+      update();
+    })();
+  </script>
+</body>
+</html>

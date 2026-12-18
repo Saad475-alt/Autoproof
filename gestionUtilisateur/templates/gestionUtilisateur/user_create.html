@@ -1,0 +1,38 @@
+{% load static navigation %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Créer un utilisateur — AutoProof</title>
+  <link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'gestionUtilisateur:dashboard' %}"><span class="brand-mark">↗</span><span class="brand-name">autoproof<small>PASSEPORT VÉHICULE</small></span></a>
+      {% menu_principal %}
+      <div class="sidebar-bottom"><div class="side-note"><span>⬡</span><strong>Accès par rôle</strong><p>Choisissez le profil qui correspond à l’activité de cet utilisateur.</p></div><p class="side-foot">© 2026 AutoProof · Administration</p></div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar"><div class="crumb"><a href="{% url 'gestionUtilisateur:user_management' %}">Utilisateurs</a><span>›</span>Créer un compte</div><div class="user-menu"><span class="status-dot"></span><span class="role-pill">Administrateur</span></div></header>
+      <section class="content create-content">
+        <div class="welcome-row create-heading"><div><p class="eyebrow">NOUVEAU PROFIL</p><h1>Créer un utilisateur<span class="greeting-dot">.</span></h1><p class="intro">Renseignez les informations du compte et attribuez-lui un rôle.</p></div></div>
+        <form method="post" class="create-user-form" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
+          <section class="form-section"><div class="form-section-title"><span>01</span><div><h2>Identité du compte</h2><p>Informations utilisées pour identifier ce compte.</p></div></div><div class="form-grid">
+            {% for field in form %}{% if field.name != 'password1' and field.name != 'password2' %}<div class="field-wrap {% if field.name == 'adresse_blockchain' %}field-wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<b>*</b>{% endif %}</label>{{ field }}{% if field.help_text %}<small class="field-help">{{ field.help_text|safe }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endif %}{% endfor %}
+          </div></section>
+          <section class="form-section"><div class="form-section-title"><span>02</span><div><h2>Sécurité du compte</h2><p>Définissez le mot de passe initial de l’utilisateur.</p></div></div><div class="form-grid password-grid">
+            {% for field in form %}{% if field.name == 'password1' or field.name == 'password2' %}<div class="field-wrap"><label for="{{ field.id_for_label }}">{% if field.name == 'password1' %}Mot de passe{% else %}Confirmer le mot de passe{% endif %}<b>*</b></label>{{ field }}{% if field.help_text %}<small class="field-help">{{ field.help_text|safe }}</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endif %}{% endfor %}
+          </div><p class="security-note"><span>♢</span> L’utilisateur pourra se connecter avec son nom d’utilisateur et ce mot de passe.</p></section>
+          <div class="form-actions"><a class="cancel-button" href="{% url 'gestionUtilisateur:user_management' %}">Annuler</a><button class="primary-button" type="submit"><span>＋</span> Créer le compte</button></div>
+        </form>
+        <footer>AutoProof <span>·</span> Les rôles administrateurs disposent d’un accès à l’administration Django.</footer>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,86 @@
+{% load static navigation %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon espace — AutoProof</title>
+  <link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}">
+  <link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard_roles.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'gestionUtilisateur:dashboard' %}">
+        <span class="brand-mark">↗</span><span class="brand-name">autoproof<small>PASSEPORT VÉHICULE</small></span>
+      </a>
+      {% menu_principal %}
+      <div class="sidebar-bottom">
+        <div class="side-note"><span>⬡</span><strong>Preuves vérifiables</strong><p>Les opérations affichées ici sont confirmées par le contrat et reliées à votre rôle.</p></div>
+        <p class="side-foot">© 2026 AutoProof · Passeport numérique</p>
+      </div>
+    </aside>
+
+    <main class="workspace" id="accueil">
+      <header class="topbar">
+        <div class="crumb">Mon espace <span>›</span> Vue d’ensemble</div>
+        <div class="user-menu"><span class="status-dot"></span><span class="role-pill">{{ role }}</span><a class="logout" href="{% url 'gestionUtilisateur:profile' %}">Mon profil</a><span class="avatar">{{ utilisateur.first_name|default:utilisateur.username|slice:":1"|upper }}</span><span class="user-name">{{ utilisateur.get_full_name|default:utilisateur.username }}</span>
+          <form method="post" action="{% url 'gestionUtilisateur:logout' %}">{% csrf_token %}<button class="logout" type="submit">Déconnexion</button></form>
+        </div>
+      </header>
+
+      <section class="content">
+        <div class="welcome-row">
+          <div><p class="eyebrow">PASSEPORT NUMÉRIQUE DU VÉHICULE</p><h1>Bonjour, {{ utilisateur.first_name|default:utilisateur.username }}<span>.</span></h1><p class="intro">Votre espace AutoProof · {{ role }}</p></div>
+          <a class="primary-button" href="{{ action_url }}"><span>＋</span>{{ action_label }}</a>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card"><span class="stat-icon mint">▱</span><p>PASSEPORTS ASSOCIÉS</p><strong>{{ nombre_passeports }}</strong><small>{{ titre_voitures }}</small></article>
+          <article class="stat-card"><span class="stat-icon blue">◷</span><p>OPÉRATIONS CONFIRMÉES</p><strong>{{ nombre_evenements }}</strong><small>{{ titre_evenements }}</small></article>
+          <article class="stat-card"><span class="stat-icon cream">⬡</span><p>{{ libelle_profil }}</p><strong>{{ valeur_profil }}</strong><small>{{ role }}</small></article>
+        </div>
+
+        <div class="main-grid">
+          <section class="panel" id="passeport">
+            <div class="panel-heading"><div><p class="eyebrow">PASSEPORTS</p><h2>{{ titre_voitures }}</h2><p class="panel-description">{{ description_voitures }}</p></div><a class="small-link" href="{% url 'gestionUtilisateur:my_vehicles' %}">Tout voir →</a></div>
+            {% if voitures_tableau %}
+              <div class="dashboard-list">
+                {% for voiture in voitures_tableau %}
+                  <a class="dashboard-list-row" href="{% url 'gestionUtilisateur:car_detail' voiture.pk %}">
+                    <span class="vehicle-mark">{{ voiture.marque|slice:":1"|upper }}</span>
+                    <span class="dashboard-list-copy"><strong>{{ voiture.marque }} {{ voiture.modele }}</strong><small>VIN {{ voiture.vin }} · {{ voiture.kilometrage }} km</small></span>
+                    <span class="dashboard-list-meta">{{ voiture.get_statut_display }}<small>{{ voiture.date_ajout|date:"d/m/Y" }}</small></span>
+                  </a>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="empty-state"><span class="empty-icon">▱</span><h3>Aucun passeport dans cet espace</h3><p>{% if administrateur %}Les passeports certifiés apparaîtront ici.{% elif utilisateur.role == "proprietaire" %}Un passeport apparaîtra ici quand un véhicule vous sera transféré.{% elif utilisateur.role == "acheteur_potentiel" %}Un propriétaire doit vous autoriser à consulter son passeport, ou vous proposer un transfert.{% else %}Les passeports certifiés par votre compte apparaîtront ici.{% endif %}</p><a class="cancel-button" href="{{ action_url }}">{{ action_label }}</a></div>
+            {% endif %}
+          </section>
+
+          <section class="panel" id="activite">
+            <div class="panel-heading"><div><p class="eyebrow">TRAÇABILITÉ</p><h2>{{ titre_evenements }}</h2></div><span class="chain-icon">⬡</span></div>
+            {% if activites_recentes %}
+              <div class="dashboard-list activity-list">
+                {% for evenement in activites_recentes %}
+                  <a class="dashboard-list-row" href="{% url 'gestionUtilisateur:vehicle_history' evenement.voiture_id %}">
+                    <span class="activity-mark">✓</span>
+                    <span class="dashboard-list-copy"><strong>{{ evenement.get_type_evenement_display }}</strong><small>{{ evenement.voiture.marque }} {{ evenement.voiture.modele }} · {{ evenement.date_creation|date:"d/m/Y H:i" }}</small></span>
+                    <span class="activity-proof" title="Transaction {{ evenement.transaction_hash }}">{{ evenement.transaction_hash|slice:":10" }}…</span>
+                  </a>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="empty-state compact"><span class="empty-icon">◷</span><h3>Aucune opération confirmée</h3><p>Les événements que vous êtes autorisé à consulter ou que vous avez certifiés apparaîtront ici après confirmation blockchain.</p></div>
+            {% endif %}
+          </section>
+        </div>
+
+        <section class="profile-panel" id="preuves"><div class="profile-emblem">{{ utilisateur.first_name|default:utilisateur.username|slice:":1"|upper }}</div><div class="profile-copy"><p class="eyebrow">VOTRE COMPTE</p><h2>{{ utilisateur.get_full_name|default:utilisateur.username }}</h2><p>{{ role }}{% if utilisateur.adresse_blockchain %}{% if utilisateur.portefeuille_verifie %}<span> · Portefeuille vérifié (réseau {{ utilisateur.chain_id }})</span>{% else %}<span> · Portefeuille enregistré (signature non vérifiée)</span>{% endif %}{% else %}<span> · Aucun portefeuille lié</span>{% endif %}</p></div><div class="profile-id"><small>NOM D’UTILISATEUR</small><strong>{{ utilisateur.username }}</strong></div><a class="cancel-button" href="{% url 'gestionUtilisateur:profile' %}">Modifier mon profil</a></section>
+        <footer>AutoProof <span>·</span> Les actions blockchain demandent la signature du portefeuille habilité dans MetaMask.</footer>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

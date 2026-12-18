@@ -1,0 +1,20 @@
+{
+  "name": "autoproof-private-evm",
+  "private": true,
+  "scripts": {
+    "node": "node scripts/ganache-node.js",
+    "compile": "hardhat compile",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "test": "hardhat test --no-compile",
+    "test:recompile": "hardhat test",
+    "node:reset": "node scripts/reset-node.js",
+    "node:hardhat": "hardhat node",
+    "comptes": "node scripts/comptes.js"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ethers": "^3.0.8",
+    "ethers": "^6.13.4",
+    "ganache": "^7.9.2",
+    "hardhat": "^2.22.17"
+  }
+}

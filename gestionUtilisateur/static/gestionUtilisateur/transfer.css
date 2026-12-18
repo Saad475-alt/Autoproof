@@ -1,0 +1,35 @@
+.transfer-panel {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid #dfeae3;
+  border-radius: 12px;
+  background: #f8fbf9;
+}
+
+.transfer-panel h2 {
+  margin: 0;
+  color: #23463d;
+  font: 700 16px Manrope, sans-serif;
+}
+
+.transfer-panel p {
+  margin: 0;
+  color: #71867c;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.chain-action-form {
+  margin-top: 6px;
+}
+
+.chain-action-form button {
+  min-height: 40px;
+}
+
+.transfer-panel .cancel-button {
+  background: #fff;
+  cursor: pointer;
+}

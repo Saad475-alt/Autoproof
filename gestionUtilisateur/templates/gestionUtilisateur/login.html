@@ -1,0 +1,26 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion — AutoProof</title>
+  <link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <a class="brand login-brand" href="{% url 'gestionUtilisateur:login' %}"><span class="brand-mark">↗</span><span class="brand-name">autoproof<small>PASSEPORT VÉHICULE</small></span></a>
+    <p class="eyebrow">ESPACE SÉCURISÉ</p><h1>Connexion<span>.</span></h1><p class="intro">Connectez-vous pour accéder à votre espace utilisateur.</p>
+    {% for message in messages %}<div class="success-message">{{ message }}</div>{% endfor %}
+    {% if form.errors %}<div class="form-error">{{ form.non_field_errors }}</div>{% endif %}
+    <form method="post" class="login-form">{% csrf_token %}
+      <label for="id_username">Nom d’utilisateur</label>{{ form.username }}
+      <label for="id_password">Mot de passe</label>{{ form.password }}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <button class="primary-button" type="submit">Se connecter <span>→</span></button>
+    </form>
+    <p class="register-prompt">Vous n’avez pas encore de compte ? <a href="{% url 'gestionUtilisateur:register' %}">Créer un compte</a></p>
+    <a class="admin-link" href="{% url 'admin:login' %}">Ou se connecter à l’administration Django</a>
+  </main>
+</body>
+</html>

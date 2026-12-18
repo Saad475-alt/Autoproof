@@ -1,0 +1,21 @@
+﻿{% load static %}
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Partager le passeport - AutoProof</title><link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}"></head>
+<body>
+  <main class="content create-content">
+    <div class="welcome-row create-heading"><div><p class="eyebrow">ACCES DU PROPRIETAIRE</p><h1>Partager le passeport<span>.</span></h1><p class="intro">{{ voiture.marque }} {{ voiture.modele }} &middot; VIN {{ voiture.vin }}</p></div></div>
+    {% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
+    <form method="post" class="create-user-form" id="share-form">
+      {% csrf_token %}
+      <section class="form-section"><div class="form-section-title"><span>01</span><div><h2>Autorisation de consultation</h2><p>Le droit de lecture est g&eacute;r&eacute; dans AutoProof.</p></div></div><div class="form-grid">
+        <div class="field-wrap"><label for="id_acheteur">Acheteur autoris&eacute;<b>*</b></label><select name="acheteur" id="id_acheteur" required><option value="">Choisir un compte acheteur</option>{% for buyer in form.fields.acheteur.queryset %}<option value="{{ buyer.pk }}" {% if form.acheteur.value|stringformat:'s' == buyer.pk|stringformat:'s' %}selected{% endif %}>{{ buyer.get_full_name|default:buyer.username }}</option>{% endfor %}</select>{% for error in form.acheteur.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+        <div class="field-wrap"><label for="id_action">Action<b>*</b></label>{{ form.action }}{% for error in form.action.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+        <div class="field-wrap"><label for="id_duree">Dur&eacute;e (1 &agrave; 90 jours)<b>*</b></label>{{ form.duree }}{% for error in form.duree.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+      </div><p class="security-note">L&rsquo;acheteur autoris&eacute; pourra consulter le passeport jusqu&rsquo;&agrave; l&rsquo;expiration choisie ; l&rsquo;acc&egrave;s est ensuite retir&eacute; automatiquement.</p></section>
+      <div class="form-actions"><a class="cancel-button" href="{% url 'gestionUtilisateur:car_detail' voiture.pk %}">Retour</a><button class="primary-button" id="submit-share" type="submit">Enregistrer l&rsquo;autorisation</button></div>
+    </form>
+    <section class="panel" style="margin-top:20px"><div class="panel-heading"><div><p class="eyebrow">PARTAGES ENREGISTRES</p><h2>Autorisations</h2></div></div><div class="table-scroll"><table class="user-table"><thead><tr><th>ACHETEUR</th><th>ETAT</th><th>EXPIRATION</th></tr></thead><tbody>{% for partage in partages %}<tr><td>{{ partage.acheteur.get_full_name|default:partage.acheteur.username }}</td><td>{% if partage.active %}Actif{% else %}R&eacute;voqu&eacute;{% endif %}</td><td>{{ partage.expire_le|date:"d/m/Y H:i"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="3">Aucun partage enregistr&eacute;.</td></tr>{% endfor %}</tbody></table></div></section>
+  </main>
+</body>
+</html>

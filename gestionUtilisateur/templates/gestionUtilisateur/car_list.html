@@ -1,0 +1,17 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Catalogue des véhicules disponibles — AutoProof</title><link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}"></head>
+<body class="login-page">
+  <main class="catalogue">
+    <a class="brand" href="{% url 'gestionUtilisateur:dashboard' %}"><span class="brand-mark">↗</span><span class="brand-name">autoproof<small>PASSEPORT VÉHICULE</small></span></a>
+    <div class="catalogue-heading"><div><p class="eyebrow">CATALOGUE</p><h1>Catalogue des véhicules disponibles<span>.</span></h1><p class="intro">Consultez les véhicules certifiés proposés à la vente.</p></div><div>{% if peut_ajouter_voiture %}<a class="primary-button" href="{% url 'gestionUtilisateur:vehicle_create' %}">Certifier une voiture</a>{% endif %} <a class="cancel-button" href="{% url 'gestionUtilisateur:dashboard' %}">Mon espace</a></div></div>
+    {% if voitures %}<div class="car-grid">
+      {% for voiture in voitures %}<article class="car-card">
+        {% if voiture.image_url %}<img src="{{ voiture.image_url }}" alt="{{ voiture.marque }} {{ voiture.modele }}">{% else %}<div class="car-placeholder">{{ voiture.marque|upper }}</div>{% endif %}
+        <div class="car-copy"><p class="eyebrow">{{ voiture.annee }} · {{ voiture.kilometrage }} km</p><h2>{{ voiture.marque }} {{ voiture.modele }}</h2><a class="primary-button" href="{{ voiture.get_absolute_url }}">Voir le véhicule <span>→</span></a></div>
+      </article>{% endfor %}
+    </div>{% else %}<div class="catalogue-empty"><span class="empty-icon">◇</span><h2>Aucune voiture certifiée sur la blockchain</h2>{% if peut_ajouter_voiture %}<p>Liez votre portefeuille constructeur, publiez son rôle sur la chaîne, puis enregistrez le VIN du véhicule.</p><a class="primary-button" href="{% url 'gestionUtilisateur:vehicle_create' %}">Certifier une voiture</a>{% elif administrateur %}<p>Pour ajouter un véhicule, vérifiez d’abord une organisation constructeur, puis créez son compte professionnel et liez son portefeuille.</p><p><a class="cancel-button" href="{% url 'gestionUtilisateur:organization_management' %}">Gérer les organisations</a> <a class="primary-button" href="{% url 'gestionUtilisateur:user_management' %}">Gérer les comptes</a></p>{% else %}<p>Les véhicules apparaîtront après leur enregistrement par un constructeur et la confirmation de leur transaction blockchain.</p>{% endif %}</div>{% endif %}
+  </main>
+</body>
+</html>

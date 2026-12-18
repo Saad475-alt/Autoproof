@@ -1,0 +1,18 @@
+.panel-description{margin:7px 0 0;color:#899991;font-size:11px;line-height:1.5}
+.small-link{color:#347d60;text-decoration:none;font-size:10px;font-weight:700;white-space:nowrap}
+.small-link:hover{text-decoration:underline}
+.dashboard-list{margin-top:20px}
+.dashboard-list-row{display:flex;align-items:center;gap:11px;padding:12px 2px;border-top:1px solid #edf1ee;color:inherit;text-decoration:none}
+.dashboard-list-row:hover .dashboard-list-copy strong{color:#347d60}
+.vehicle-mark,.activity-mark{display:grid;place-items:center;width:35px;height:35px;flex:none;border-radius:11px;background:#eaf4ee;color:#408566;font-weight:700}
+.activity-mark{border-radius:50%;background:#eaf0f7;color:#6388ae}
+.dashboard-list-copy{min-width:0;flex:1}
+.dashboard-list-copy strong,.dashboard-list-copy small,.dashboard-list-meta,.dashboard-list-meta small{display:block}
+.dashboard-list-copy strong{overflow:hidden;color:#34554a;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.dashboard-list-copy small{overflow:hidden;margin-top:4px;color:#91a099;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.dashboard-list-meta{color:#5f776b;font-size:9px;text-align:right;white-space:nowrap}
+.dashboard-list-meta small{margin-top:4px;color:#9aa8a1;font-size:9px}
+.activity-proof{max-width:75px;overflow:hidden;color:#7f958a;font:9px monospace;text-overflow:ellipsis;white-space:nowrap}
+.vehicle-role-badges{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.vehicle-role-badges span{padding:5px 8px;border-radius:15px;background:#edf5f0;color:#438267;font-size:9px;font-weight:700}
+@media(max-width:640px){.dashboard-list-row{gap:8px}.dashboard-list-meta{font-size:8px}.activity-proof{max-width:52px}}

@@ -1,0 +1,27 @@
+{% load static navigation %}<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Parc automobile{% endblock %} · AutoProof</title>
+<link rel="stylesheet" href="{% static 'voitures/voitures.css' %}">
+<style>
+.nav-link{display:block}.sidebar-nav-break{border-top:1px solid #345e58;margin:18px 0}
+.nav-caption{margin-top:12px}.panel{margin-bottom:16px}.flash{margin-bottom:12px}
+.pill-status{padding:5px 10px;border-radius:20px;background:#eef5ef;color:#177555;font-weight:650;font-size:.82em}
+.pill-status.pending{background:#fff1d1;color:#8b6005}.pill-status.off{background:#f7e8e8;color:#a03737}
+.info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}
+.info-grid>div{padding:16px;border-radius:12px;background:#f5f8f5}.info-grid small{display:block;color:#66766f}
+.info-grid strong{overflow-wrap:anywhere}.evidence{border-bottom:1px solid #e3e9e6;padding:15px 0}
+.evidence:last-child{border-bottom:0}.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0}
+.tabs a{padding:10px 14px;border-radius:10px;border:1px solid #d9e1df;text-decoration:none;color:#30443e}
+.tabs a.current{background:#234d42;color:#fff}.mono{font-family:ui-monospace,monospace;overflow-wrap:anywhere;font-size:12px}
+.two-cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(210px,1fr);gap:16px}
+@media(max-width:850px){.two-cols{grid-template-columns:1fr}}.small-muted{font-size:12px;color:#66766f}
+.form-grid input,.form-grid textarea,.form-grid select{max-width:100%}
+</style>{% block head %}{% endblock %}</head>
+<body>
+<aside class="sidebar"><a class="brand" href="{% url 'voitures:liste' %}"><span class="brand-mark">a.</span><span>autoproof<small>PASSEPORT NUMÉRIQUE</small></span></a>
+{% menu_principal %}<div class="sidebar-note"><span class="shield">◇</span><strong>Un passeport, deux preuves.</strong><p>Les informations restent hors chaîne ; les opérations certifiées possèdent un reçu blockchain vérifiable.</p></div>
+<div class="sidebar-user"><span class="avatar">{{ user.username|first|upper }}</span><div><strong>{{ user.get_full_name|default:user.username }}</strong><small>{{ role_label }}</small></div></div></aside>
+<div class="workspace"><header class="topbar"><span>AutoProof <i>/</i> <strong>Parc automobile</strong></span><div class="header-right"><span class="local-badge"><i></i> Django + Ethereum</span><form method="post" action="{% url 'gestionUtilisateur:logout' %}">{% csrf_token %}<button class="text-button" type="submit">Déconnexion ↗</button></form></div></header>
+<main id="contenu">{% for message in messages %}<div class="flash {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}{% block content %}{% endblock %}</main>
+<footer><span>autoproof <i>/</i> Prototype étudiant, réseau local de test</span><span>Informations privées protégées par droits d'accès</span></footer></div>
+</body></html>

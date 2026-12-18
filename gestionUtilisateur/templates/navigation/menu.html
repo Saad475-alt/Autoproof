@@ -1,0 +1,19 @@
+<style>
+.ap-menu{display:flex;flex-direction:column;gap:4px;margin:6px 0 18px}
+.ap-menu .ap-role{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;margin:14px 0 14px 4px;padding:6px 12px;border-radius:999px;background:rgba(127,211,168,.14);color:#bfe9d2;font-size:12px;font-weight:650;letter-spacing:.2px}
+.ap-menu .ap-role::before{content:"";width:7px;height:7px;border-radius:50%;background:#7fd3a8}
+.ap-menu .ap-titre{margin:16px 12px 6px;font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:rgba(255,255,255,.42)}
+.ap-menu a.ap-lien{position:relative;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:rgba(255,255,255,.74);text-decoration:none;font-size:14px;font-weight:550;line-height:1.2;transition:background .15s,color .15s}
+.ap-menu a.ap-lien svg{flex:none;width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.ap-menu a.ap-lien:hover{background:rgba(255,255,255,.07);color:#fff}
+.ap-menu a.ap-lien.ap-actif{background:rgba(255,255,255,.13);color:#fff;font-weight:650}
+.ap-menu a.ap-lien.ap-actif::before{content:"";position:absolute;left:-2px;top:9px;bottom:9px;width:3px;border-radius:3px;background:#7fd3a8}
+.ap-menu a.ap-lien.ap-actif svg{opacity:1;color:#7fd3a8}
+</style>
+<nav class="ap-menu" aria-label="Navigation principale">
+{% if role %}<span class="ap-role">{{ role }}</span>{% endif %}
+{% for titre, liens in sections %}{% if liens %}
+{% if titre %}<div class="ap-titre">{{ titre }}</div>{% endif %}
+{% for lien in liens %}<a class="ap-lien{% if lien.actif %} ap-actif{% endif %}" href="{{ lien.url }}"{% if lien.actif %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ lien.icone }}"/></svg><span>{{ lien.libelle }}</span></a>
+{% endfor %}{% endif %}{% endfor %}
+</nav>

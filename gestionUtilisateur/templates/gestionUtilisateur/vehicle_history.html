@@ -1,0 +1,15 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Passeport {{ voiture.vin }} — AutoProof</title><link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}"></head>
+<body>
+  <main class="content create-content">
+    <a class="cancel-button" href="{% url 'gestionUtilisateur:car_detail' voiture.pk %}">← Retour au véhicule</a>
+    <div class="welcome-row create-heading" style="margin-top:24px"><div><p class="eyebrow">PASSEPORT NUMÉRIQUE CERTIFIÉ</p><h1>{{ voiture.marque }} {{ voiture.modele }}<span>.</span></h1><p class="intro">VIN {{ voiture.vin }} · {{ voiture.kilometrage }} km · {% if vue_acteur %}Vos événements certifiés uniquement{% elif vue_limitee %}Consultation autorisée par le propriétaire{% else %}Historique du passeport{% endif %}</p></div></div>
+    <p>{% if peut_afficher_qr %}<a class="cancel-button" href="{% url 'gestionUtilisateur:vehicle_qr' voiture.pk %}">Afficher le code QR sécurisé</a>{% endif %}{% if est_proprietaire %} <a class="cancel-button" href="{% url 'gestionUtilisateur:passport_share' voiture.pk %}">Gérer les accès</a>{% endif %}</p>
+    <section class="panel"><div class="panel-heading"><div><p class="eyebrow">HISTORIQUE VÉRIFIABLE</p><h2>Événements confirmés</h2></div><span class="tag">{{ evenements|length }} preuve{{ evenements|length|pluralize }}</span></div>
+      {% for evenement in evenements %}<article class="stat-card" style="min-height:0;margin-top:14px"><p>{{ evenement.get_type_evenement_display|upper }} · {{ evenement.date_creation|date:"d/m/Y H:i" }}</p><strong>{% if evenement.kilometrage != None %}{{ evenement.kilometrage }} km{% else %}Événement documenté{% endif %}</strong><small>{% if evenement.type_evenement == "cession" %}Keccak-256{% else %}SHA-256{% endif %} {{ evenement.empreinte_sha256 }}</small>{% if not vue_limitee and evenement.description %}<p>{{ evenement.description|linebreaksbr }}</p>{% endif %}{% if not vue_limitee and evenement.empreinte_document %}<small>Document · SHA-256 {{ evenement.empreinte_document }}</small>{% endif %}<small>Transaction {{ evenement.transaction_hash }}</small>{% if evenement.document_prive and not vue_limitee or evenement.document_prive and evenement.auteur_id == request.user.pk %}<p><a href="{% url 'gestionUtilisateur:event_document' evenement.pk %}">Consulter / télécharger le justificatif</a></p>{% endif %}</article>{% empty %}<div class="empty-state"><span class="empty-icon">◷</span><h3>Aucun événement confirmé</h3><p>Les événements apparaîtront après leur validation par le contrat.</p></div>{% endfor %}
+    </section>
+  </main>
+</body>
+</html>

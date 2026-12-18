@@ -1,0 +1,114 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transférer un véhicule — AutoProof</title>
+  <link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}">
+  <link rel="stylesheet" href="{% static 'gestionUtilisateur/transfer.css' %}">
+</head>
+<body>
+  <main class="content create-content">
+    <div class="welcome-row create-heading">
+      <div>
+        <p class="eyebrow">PASSEPORT VÉHICULE</p>
+        <h1>Transférer la propriété<span>.</span></h1>
+        <p class="intro">{{ voiture.marque }} {{ voiture.modele }} · VIN {{ voiture.vin }}</p>
+      </div>
+    </div>
+    {% if not contract %}<div class="form-alert">L’adresse du contrat blockchain n’est pas configurée.</div>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="create-user-form" id="transfer-form"
+          data-contract="{{ contract }}" data-wallet="{{ wallet }}" data-chain-id="{{ chain_id }}"
+          data-vin="{{ voiture.vin }}" data-old-pseudo="{{ ancien_pseudo }}"
+          data-new-selector="{{ selector }}" data-previous-hash="{{ empreinte_precedente }}">
+      {% csrf_token %}
+      {{ form.transaction_hash }}
+      {% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
+      <section class="form-section">
+        <div class="form-section-title">
+          <span>01</span>
+          <div><h2>Demande de cession</h2><p>Le propriétaire actuel initie la demande, puis le destinataire doit l’accepter avec son portefeuille.</p></div>
+        </div>
+        <div class="form-grid">
+          <div class="field-wrap field-wide">
+            <label for="id_nouveau_proprietaire">Nouveau propriétaire<b>*</b></label>
+            <select name="nouveau_proprietaire" id="id_nouveau_proprietaire" required>
+              <option value="">Choisir un propriétaire validé sur la blockchain</option>
+              {% for owner in form.fields.nouveau_proprietaire.queryset %}
+                <option value="{{ owner.pk }}" data-address="{{ owner.adresse_blockchain }}"
+                        data-pseudo="{{ owner.identifiant_pseudonyme }}"
+                        {% if form.nouveau_proprietaire.value|stringformat:'s' == owner.pk|stringformat:'s' %}selected{% endif %}>
+                  {{ owner.get_full_name|default:owner.username }} · {{ owner.adresse_blockchain }}
+                </option>
+              {% endfor %}
+            </select>
+            {% for error in form.nouveau_proprietaire.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+          </div>
+          <div class="field-wrap field-wide">
+            <label for="id_acte_cession">Acte de cession (PDF ou image)<b>*</b></label>
+            <input type="file" name="acte_cession" id="id_acte_cession" accept=".pdf,.png,.jpg,.jpeg" required>
+            {% for error in form.acte_cession.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+          </div>
+        </div>
+        {% if not form.fields.nouveau_proprietaire.queryset %}
+          <p class="form-alert">Aucun autre propriétaire n’a encore un compte actif, un portefeuille lié et le rôle propriétaire publié sur ce réseau.</p>
+        {% endif %}
+        <p class="security-note">Le fichier est lu uniquement pour calculer son empreinte SHA-256. Le document n’est pas conservé. Seule l’empreinte et l’opération de cession sont inscrites sur la blockchain.</p>
+      </section>
+      <div class="form-actions">
+        <a class="cancel-button" href="{% url 'gestionUtilisateur:car_detail' voiture.pk %}">Annuler</a>
+        <button class="primary-button" id="submit-transfer" type="submit" {% if not contract or not form.fields.nouveau_proprietaire.queryset %}disabled{% endif %}>Signer la demande dans MetaMask</button>
+      </div>
+    </form>
+  </main>
+  <script>
+    const form = document.getElementById('transfer-form');
+    form.addEventListener('submit', async event => {
+      if (form.dataset.submitted === 'true') return;
+      event.preventDefault();
+      const button = document.getElementById('submit-transfer');
+      try {
+        if (!window.ethereum) throw new Error('MetaMask est nécessaire pour demander le transfert.');
+        const [from] = await window.ethereum.request({method: 'eth_requestAccounts'});
+        if (from.toLowerCase() !== form.dataset.wallet.toLowerCase()) throw new Error('Sélectionnez le portefeuille du propriétaire connecté.');
+        const chainId = Number.parseInt(await window.ethereum.request({method: 'eth_chainId'}), 16);
+        if (chainId !== Number(form.dataset.chainId)) throw new Error('Sélectionnez le même réseau que le véhicule.');
+        const ownerSelect = document.getElementById('id_nouveau_proprietaire');
+        const recipient = ownerSelect.options[ownerSelect.selectedIndex];
+        if (!recipient.value) throw new Error('Choisissez le nouveau propriétaire.');
+        const documentFile = document.getElementById('id_acte_cession').files[0];
+        if (!documentFile) throw new Error('Choisissez l’acte de cession.');
+        if (documentFile.size > 10 * 1024 * 1024) throw new Error('Le document dépasse la limite de 10 Mo.');
+        const hashBytes = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
+        const documentHash = await hashBytes(await documentFile.arrayBuffer());
+        const payload = {
+          ancien_proprietaire: form.dataset.oldPseudo,
+          empreinte_acte_cession: documentHash,
+          empreinte_precedente: form.dataset.previousHash,
+          nouveau_proprietaire: recipient.dataset.pseudo,
+          type: 'cession',
+          vin: form.dataset.vin.trim().toUpperCase()
+        };
+        const globalHash = await hashBytes(new TextEncoder().encode(JSON.stringify(payload)));
+        const vinHash = await hashBytes(new TextEncoder().encode(form.dataset.vin.trim().toUpperCase()));
+        const addressWord = recipient.dataset.address.replace(/^0x/i, '').toLowerCase().padStart(64, '0');
+        const data = '0x' + form.dataset.newSelector + vinHash + addressWord + documentHash + globalHash;
+        button.disabled = true;
+        button.textContent = 'Confirmez dans MetaMask…';
+        let tx = document.getElementById('id_transaction_hash').value;
+        if (!tx) {
+          tx = await window.ethereum.request({method: 'eth_sendTransaction', params: [{from, to: form.dataset.contract, data}]});
+          document.getElementById('id_transaction_hash').value = tx;
+        }
+        form.dataset.submitted = 'true';
+        form.submit();
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = 'Signer la demande dans MetaMask';
+        window.alert(error.message);
+      }
+    });
+  </script>
+</body>
+</html>

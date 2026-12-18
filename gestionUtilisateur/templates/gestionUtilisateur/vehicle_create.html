@@ -1,0 +1,53 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Certifier un véhicule — AutoProof</title><link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}"></head>
+<body>
+  <main class="content create-content">
+    <div class="welcome-row create-heading"><div><p class="eyebrow">PASSEPORT VÉHICULE</p><h1>{% if est_garage %}Importer un v&eacute;hicule en circulation{% else %}Certifier un v&eacute;hicule neuf{% endif %}<span>.</span></h1><p class="intro">{% if est_garage %}Indiquez son propri&eacute;taire actuel et son kilom&eacute;trage.{% else %}Le constructeur cr&eacute;e le v&eacute;hicule sans propri&eacute;taire, puis associe l’acheteur lors de la vente.{% endif %}</p></div></div>
+    {% if not contrat_blockchain %}<div class="form-alert">Configurez BLOCKCHAIN_CONTRACT_ADDRESS avant d’enregistrer un véhicule.</div>{% endif %}
+    <form method="post" class="create-user-form" id="vehicle-form" data-contract="{{ contrat_blockchain }}" data-wallet="{{ wallet }}" data-chain-id="{{ blockchain_chain_id }}" data-requires-owner="{{ est_garage|yesno:'true,false' }}">
+      {% csrf_token %}{{ form.transaction_hash }}
+      {% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
+      <section class="form-section"><div class="form-section-title"><span>01</span><div><h2>Identité du véhicule</h2><p>Le VIN sert d’identifiant unique sur la blockchain.</p></div></div><div class="form-grid">
+        {% for field in form %}{% if field.name != 'transaction_hash' %}{% if field.name != 'proprietaire' or est_garage %}<div class="field-wrap {% if field.name == 'description' %}field-wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<b>*</b>{% endif %}</label>{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endif %}{% endif %}{% endfor %}
+
+      </div>{% if est_garage %}<p class="security-note">Un v&eacute;hicule en circulation doit &ecirc;tre associ&eacute; &agrave; son propri&eacute;taire actuel.</p>{% else %}<p class="security-note">Le v&eacute;hicule neuf est cr&eacute;&eacute; sans propri&eacute;taire. Le constructeur associera l’acheteur lors de la vente.</p>{% endif %}</section>
+      <div class="form-actions"><a class="cancel-button" href="{% url 'gestionUtilisateur:dashboard' %}">Annuler</a><button class="primary-button" id="submit-vehicle" type="submit" {% if not contrat_blockchain %}disabled{% endif %}>{% if est_garage %}Importer le v&eacute;hicule{% else %}Signer et certifier{% endif %}</button></div>
+    </form>
+  </main>
+  <script>
+    const form = document.getElementById('vehicle-form');
+    form.addEventListener('submit', async event => {
+      if (form.dataset.submitted === 'true') return;
+      event.preventDefault();
+      const button = document.getElementById('submit-vehicle');
+      try {
+        if (!window.ethereum) throw new Error('MetaMask est requis pour signer cette transaction.');
+        const [from] = await window.ethereum.request({method: 'eth_requestAccounts'});
+        const chainId = Number.parseInt(await window.ethereum.request({method: 'eth_chainId'}), 16);
+        if (chainId !== Number(form.dataset.chainId)) throw new Error('Selectionnez le meme reseau que celui du portefeuille verifie.');
+        if (from.toLowerCase() !== form.dataset.wallet.toLowerCase()) throw new Error('Connectez le portefeuille lié à votre compte.');
+        const vin = document.getElementById('id_vin').value.trim().toUpperCase();
+        const ownerField = document.getElementById('id_proprietaire');
+        let owner = '0x' + '0'.repeat(40);
+        if (form.dataset.requiresOwner === 'true') {
+          const wallets = JSON.parse(ownerField.dataset.wallets || '{}');
+          owner = wallets[ownerField.value] || '';
+          if (!owner) throw new Error('Choisissez le proprietaire du vehicule en circulation.');
+        }
+        const metadata = {annee: Number(document.getElementById('id_annee').value), kilometrage: Number(document.getElementById('id_kilometrage').value), marque: document.getElementById('id_marque').value.trim(), modele: document.getElementById('id_modele').value.trim(), vin};
+        const sha = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), b => b.toString(16).padStart(2, '0')).join('');
+        const vinHash = await sha(vin);
+        const metadataHash = await sha(JSON.stringify(metadata));
+        const word = value => value.replace(/^0x/, '').toLowerCase().padStart(64, '0');
+        const data = '0xa1c1f4aa' + vinHash + word(owner) + metadataHash + BigInt(metadata.kilometrage).toString(16).padStart(64, '0');
+        button.disabled = true; button.textContent = 'Confirmez dans MetaMask…';
+        const hash = await window.ethereum.request({method: 'eth_sendTransaction', params: [{from, to: form.dataset.contract, data, gas: '0xF4240'}]});
+        document.getElementById('id_transaction_hash').value = hash;
+        form.dataset.submitted = 'true'; form.submit();
+      } catch (error) { button.disabled = false; button.textContent = form.dataset.requiresOwner === 'true' ? 'Importer le vehicule' : 'Signer et certifier'; window.alert(error.message); }
+    });
+  </script>
+</body>
+</html>

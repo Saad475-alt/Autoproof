@@ -1,0 +1,27 @@
+{% load static %}
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Historique des inscriptions — AutoProof</title><link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}">
+<style>body{padding:32px;background:#f2f8f4;font-family:system-ui}.requests{max-width:1150px;margin:auto;background:white;padding:30px;border-radius:16px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #e1ebe5;padding:12px;text-align:left}button{padding:9px 14px;border:0;border-radius:7px;background:#347d60;color:white;cursor:pointer}.refuser{background:#ab4444}form{display:inline-block;margin:3px}a{color:#347d60}.filters{display:flex;gap:16px;margin:20px 0;flex-wrap:wrap}.filters a{padding:9px 12px;background:#eff7f0;border-radius:7px}.filters a.active{background:#347d60;color:white}.alert{background:#fff2df;padding:10px;border-radius:7px;color:#805d22}</style></head>
+<body><main class="requests"><a href="{% url 'gestionUtilisateur:user_management' %}">← Gestion des utilisateurs</a>
+<h1>Demandes et historique des inscriptions</h1><p>Examinez les organismes professionnels avant d'autoriser leurs membres.</p>
+{% if messages %}{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}{% endif %}
+<nav class="filters" aria-label="Filtrer les inscriptions">
+<a class="{% if filtre == 'en_attente' %}active{% endif %}" href="?statut=en_attente">En attente ({{ comptages.en_attente }})</a>
+<a class="{% if filtre == 'approuvee' %}active{% endif %}" href="?statut=approuvee">Approuvées ({{ comptages.approuvee }})</a>
+<a class="{% if filtre == 'refusee' %}active{% endif %}" href="?statut=refusee">Refusées ({{ comptages.refusee }})</a>
+<a class="{% if filtre == 'toutes' %}active{% endif %}" href="?statut=toutes">Toutes</a>
+</nav>
+<div style="overflow-x:auto"><table><thead><tr><th>Utilisateur</th><th>E-mail</th><th>Rôle</th><th>Organisation / justificatif</th><th>Date de demande</th><th>Statut / décision</th></tr></thead><tbody>
+{% for demande in demandes %}<tr><td>{{ demande.get_full_name }}<br><small>{{ demande.username }}</small></td><td>{{ demande.email }}</td><td>{{ demande.get_role_display }}</td><td>
+{% if demande.organisation %}<strong>{{ demande.organisation.nom }}</strong><br><small>{{ demande.organisation.get_type_display }} — {{ demande.organisation.get_statut_display }}</small><br>
+{% if demande.justificatif_rattachement %}<a href="{% url 'gestionUtilisateur:private_affiliation_document' demande.pk %}">Télécharger la preuve de rattachement</a><br>{% endif %}
+{% if demande.organisation.justificatif_prive %}<a href="{% url 'gestionUtilisateur:private_organization_document' demande.organisation.pk %}">Télécharger le justificatif (privé)</a><br>{% endif %}
+{% if demande.organisation.statut != 'verifiee' %}<span class="alert">Organisation à vérifier</span><br><a href="{% url 'gestionUtilisateur:organization_management' %}">Examiner et valider l'organisation</a>{% endif %}
+{% else %}—{% endif %}</td>
+<td>{{ demande.date_joined|date:"d/m/Y H:i" }}</td><td><strong>{{ demande.get_statut_inscription_display }}</strong><br>
+{% if demande.statut_inscription == 'en_attente' %}
+<form method="post" action="{% url 'gestionUtilisateur:registration_decision' demande.pk %}">{% csrf_token %}<input type="hidden" name="decision" value="approuver"><button type="submit">Approuver</button></form>
+<form method="post" action="{% url 'gestionUtilisateur:registration_decision' demande.pk %}">{% csrf_token %}<input type="hidden" name="decision" value="refuser"><button type="submit" class="refuser">Refuser</button></form>
+{% else %}<small>Décision : {{ demande.date_decision_inscription|date:"d/m/Y H:i"|default:"—" }}</small><br><small>Par : {{ demande.decide_par|default:"—" }}</small>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">Aucune demande pour ce filtre.</td></tr>{% endfor %}
+</tbody></table></div></main></body></html>

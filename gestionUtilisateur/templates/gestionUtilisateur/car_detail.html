@@ -1,0 +1,128 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ voiture.marque }} {{ voiture.modele }} — AutoProof</title>
+  <link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}">
+  <link rel="stylesheet" href="{% static 'gestionUtilisateur/transfer.css' %}">
+</head>
+<body class="login-page">
+  <main class="car-detail">
+    {% if est_proprietaire or est_enregistre_par %}
+      <a class="cancel-button" href="{% url 'gestionUtilisateur:my_vehicles' %}">← Mes véhicules</a>
+    {% else %}
+      <a class="cancel-button" href="{% url 'gestionUtilisateur:car_list' %}">← Retour au catalogue</a>
+    {% endif %}
+    {% if voiture.image_url %}
+      <img class="car-detail-image" src="{{ voiture.image_url }}" alt="{{ voiture.marque }} {{ voiture.modele }}">
+    {% else %}
+      <div class="car-placeholder detail-placeholder">{{ voiture.marque|upper }}</div>
+    {% endif %}
+    <p class="eyebrow">{{ voiture.annee }} · {{ voiture.kilometrage }} km · VIN {{ voiture.vin }}</p>
+    <h1>{{ voiture.marque }} {{ voiture.modele }}</h1>
+    {% if voiture.description %}
+      <p class="car-description">{{ voiture.description|linebreaksbr }}</p>
+    {% else %}
+      <p class="car-description">Aucune description supplémentaire pour ce véhicule.</p>
+    {% endif %}
+    <p class="purchase-note">Identité du véhicule certifiée sur la blockchain · Transaction {{ voiture.transaction_creation|slice:":12" }}…</p>
+    {% if voiture.statut == "vendue" %}
+      <p class="purchase-note">Ce véhicule a été transféré et n’est plus proposé dans le catalogue.</p>
+    {% endif %}
+
+    {% if messages %}
+      {% for message in messages %}<p class="success-message">{{ message }}</p>{% endfor %}
+    {% endif %}
+
+    {% if transfert %}
+      <section class="transfer-panel">
+        <h2>Transfert de propriété en attente</h2>
+        <p>Destinataire : <strong>{{ transfert.nouveau_proprietaire.get_full_name|default:transfert.nouveau_proprietaire.username }}</strong></p>
+        <p>La demande expire le {{ transfert.expiration|date:"d/m/Y à H:i" }}.</p>
+        {% if est_destinataire_transfert and not transfert_expire and peut_gerer_transfert %}
+          <form class="chain-action-form" method="post" action="{{ transfert_accept_url }}"
+                data-contract="{{ contract }}" data-wallet="{{ wallet }}"
+                data-chain-id="{{ chain_id }}" data-vin-hash="{{ vin_hash }}" data-selector="{{ selector_accept }}">
+            {% csrf_token %}
+            <button class="primary-button" type="submit">Accepter le transfert dans MetaMask</button>
+          </form>
+        {% endif %}
+        {% if est_proprietaire and peut_gerer_transfert %}
+          <form class="chain-action-form" method="post" action="{{ transfert_cancel_url }}"
+                data-contract="{{ contract }}" data-wallet="{{ wallet }}"
+                data-chain-id="{{ chain_id }}" data-vin-hash="{{ vin_hash }}" data-selector="{{ selector_cancel }}">
+            {% csrf_token %}
+            <button class="cancel-button" type="submit">Annuler la demande dans MetaMask</button>
+          </form>
+        {% endif %}
+        {% if transfert_expire and peut_gerer_transfert %}
+          <form class="chain-action-form" method="post" action="{{ transfert_expire_url }}"
+                data-contract="{{ contract }}" data-wallet="{{ wallet }}"
+                data-chain-id="{{ chain_id }}" data-vin-hash="{{ vin_hash }}" data-selector="{{ selector_cleanup }}">
+            {% csrf_token %}
+            <button class="cancel-button" type="submit">Nettoyer la demande expirée dans MetaMask</button>
+          </form>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    {% if peut_voir_historique %}
+      <a class="primary-button" href="{% url 'gestionUtilisateur:vehicle_history' voiture.pk %}">{% if a_evenement_personnel and not est_proprietaire and not est_administrateur and not est_acheteur_partage %}Voir mes événements certifiés{% else %}Consulter le passeport{% endif %}</a>
+    {% else %}
+      <p class="purchase-note">L’historique détaillé est consultable après autorisation du propriétaire.</p>
+    {% endif %}
+    {% if est_proprietaire %}
+      <p><a class="cancel-button" href="{% url 'gestionUtilisateur:passport_share' voiture.pk %}">Gérer les autorisations</a></p>
+    {% endif %}
+    {% if peut_demander_transfert %}
+      <p><a class="primary-button" href="{% url 'gestionUtilisateur:transfer_request' voiture.pk %}">Demander le transfert de propriété</a></p>
+    {% elif doit_lier_portefeuille_transfert %}
+      <p class="purchase-note">Pour transférer ce véhicule, vérifiez d’abord votre portefeuille blockchain.</p>
+      <p><a class="cancel-button" href="{% url 'gestionUtilisateur:profile' %}">Lier mon portefeuille</a></p>
+    {% endif %}
+    {% if peut_declarer_evenement %}
+      <p><a class="cancel-button" href="{% url 'gestionUtilisateur:event_create' voiture.pk %}">{{ action_evenement_label }}</a></p>
+    {% elif message_evenement_bloque %}
+      <p class="purchase-note">{{ message_evenement_bloque }}</p>
+      <p><a class="cancel-button" href="{% url 'gestionUtilisateur:profile' %}">Configurer mon accès blockchain</a></p>
+    {% endif %}
+  </main>
+  <script>
+    document.querySelectorAll('.chain-action-form').forEach(form => {
+      form.addEventListener('submit', async event => {
+        if (form.dataset.submitted === 'true') return;
+        event.preventDefault();
+        const button = form.querySelector('button');
+        const originalText = button.textContent;
+        try {
+          if (!window.ethereum) throw new Error('MetaMask est nécessaire pour confirmer ce transfert.');
+          const [from] = await window.ethereum.request({method: 'eth_requestAccounts'});
+          if (from.toLowerCase() !== form.dataset.wallet.toLowerCase()) {
+            throw new Error('Sélectionnez dans MetaMask le portefeuille du compte connecté.');
+          }
+          const chainId = Number.parseInt(await window.ethereum.request({method: 'eth_chainId'}), 16);
+          if (chainId !== Number(form.dataset.chainId)) throw new Error('Sélectionnez le réseau utilisé par le véhicule.');
+          button.disabled = true;
+          button.textContent = 'Confirmez dans MetaMask…';
+          const data = '0x' + form.dataset.selector + form.dataset.vinHash;
+          const hash = await window.ethereum.request({
+            method: 'eth_sendTransaction',
+            params: [{from, to: form.dataset.contract, data}]
+          });
+          const input = document.createElement('input');
+          input.type = 'hidden'; input.name = 'transaction_hash'; input.value = hash;
+          form.appendChild(input);
+          form.dataset.submitted = 'true';
+          form.submit();
+        } catch (error) {
+          button.disabled = false;
+          button.textContent = originalText;
+          window.alert(error.message);
+        }
+      });
+    });
+  </script>
+</body>
+</html>

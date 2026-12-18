@@ -1,0 +1,226 @@
+{% extends 'voitures/base.html' %}{% load explorateur_tags %}{% block title %}Explorateur blockchain{% endblock %}
+{% block head %}<style>
+/* ---------- Explorateur : base ---------- */
+.xp{--ink:#183b35;--green:#1e5445;--mint:#c5e9d7;--line:#e3e9e4;--soft:#f5f8f6;--muted:#6f817a;
+  --c-role:#6b5bd6;--c-pass:#1e7a5c;--c-evt:#c27c0e;--c-ces:#2b6cb0;--c-dep:#5f6b68;--ok:#177555;--ko:#b23b3b}
+.xp section{margin-bottom:28px}
+.xp .lead{color:var(--muted);font-size:14px;line-height:1.65;max-width:760px;margin:0 0 18px}
+.xp h2{margin:0 0 6px}.xp h3{font-size:16px;margin:0 0 10px;color:var(--ink)}
+.xp .sec-title{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.xp .sec-num{flex:none;width:32px;height:32px;border-radius:10px;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:700}
+.hx{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px;letter-spacing:.2px;overflow-wrap:anywhere}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:650;padding:4px 10px;border-radius:999px;background:#e8f1ed;color:var(--green);white-space:nowrap}
+.chip.ok{background:#e4f3ea;color:var(--ok)}.chip.ko{background:#f8e5e5;color:var(--ko)}.chip.grey{background:#eef1f0;color:#55635e}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.cat-role{--c:var(--c-role)}.cat-passeport{--c:var(--c-pass)}.cat-evenement{--c:var(--c-evt)}.cat-cession{--c:var(--c-ces)}.cat-deploiement{--c:var(--c-dep)}
+.dot.cat{background:var(--c)}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.verdict{display:flex;gap:16px;align-items:center;border-radius:14px;padding:18px 20px;margin-top:14px}
+.verdict .big{font-size:30px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff}
+.verdict.ko{background:#fbecec}.verdict.ko .big{background:var(--ko)}
+.verdict strong{font-size:16px;display:block;margin-bottom:3px}
+
+/* ---------- En-tête & onglets ---------- */
+.xp-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:22px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;display:flex;gap:14px;align-items:center}
+.kpi-ico{width:42px;height:42px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:20px;flex:none}
+.kpi small{display:block;color:var(--muted);font-size:11.5px;margin-bottom:2px}.kpi strong{font-size:19px;color:var(--ink)}
+.kpi .hx{font-size:12px}
+@media(max-width:1000px){.xp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.xp-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 26px}
+.xp-tabs a{display:block;text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:14px;padding:14px 16px;color:var(--ink);transition:.15s}
+.xp-tabs a:hover{border-color:#a9c7bb}.xp-tabs a b{display:block;font-size:14px;margin-bottom:3px}.xp-tabs a span{font-size:12px;color:var(--muted)}
+.xp-tabs a.on{background:var(--green);border-color:var(--green);color:#fff}.xp-tabs a.on span{color:#cfe5dc}
+@media(max-width:900px){.xp-tabs{grid-template-columns:1fr}}
+
+/* ---------- Blocs ---------- */
+.btimeline{display:flex;align-items:center;overflow-x:auto;padding:6px 2px 16px;gap:0}
+.bcube{flex:none;text-decoration:none;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:86px;text-align:center;transition:.15s}
+.bcube:hover{border-color:var(--green);transform:translateY(-2px)}
+.bcube b{display:block;font-size:15px}.bcube .dots{display:flex;gap:4px;justify-content:center;margin-top:6px;min-height:9px}
+.bcube.genesis{background:var(--soft)}
+.blink{flex:none;width:26px;height:2px;background:repeating-linear-gradient(90deg,#9dbdb1 0 5px,transparent 5px 9px)}
+.cats{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--muted);margin:4px 0 18px}
+.cats span{display:inline-flex;align-items:center;gap:6px}
+.block{border:1px solid var(--line);border-radius:16px;margin-bottom:18px;background:#fff;overflow:hidden;scroll-margin-top:20px}
+.block-head{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:16px 20px;background:linear-gradient(90deg,#f4f8f6,#fff)}
+.block-badge{width:54px;height:54px;border-radius:14px;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px}
+.block-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-size:12px}
+.block-meta small{display:block;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:2px}
+@media(max-width:900px){.block-head{grid-template-columns:auto 1fr}.block-meta{grid-template-columns:1fr}}
+.block-body{padding:6px 20px 16px}
+details.tx{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;margin-top:12px;background:#fff}
+details.tx>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px}
+details.tx>summary::-webkit-details-marker{display:none}
+details.tx>summary .ttl{font-weight:700;font-size:14.5px;color:var(--ink)}
+details.tx>summary .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+details.tx>summary .chev{transition:.2s;color:var(--muted)}details.tx[open]>summary .chev{transform:rotate(90deg)}
+.tx-ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:17px;background:color-mix(in srgb,var(--c) 14%,white);color:var(--c)}
+.tx-body{border-top:1px dashed var(--line);padding:16px}
+.actors{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center}
+.actor{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft)}
+.actor small{display:block;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.6px}
+.actor b{display:block;margin:2px 0}
+.actors .arr{text-align:center;font-size:11.5px;color:var(--muted)}.actors .arr div{font-size:22px;color:var(--c)}
+@media(max-width:700px){.actors{grid-template-columns:1fr}}
+.ptable{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.ptable th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}
+.ptable td{padding:10px;border-bottom:1px solid #f0f3f2;vertical-align:top}
+.ptable tr:last-child td{border-bottom:0}.ptable .pn{font-weight:650;white-space:nowrap}.ptable .pt{display:block;font-size:11px;color:var(--muted);font-weight:400}
+.evt{background:#fffaf0;border:1px solid #f1e2bd;border-radius:12px;padding:12px 14px;margin-top:12px}
+.evt h4{margin:0 0 6px;font-size:13.5px;display:flex;gap:8px;align-items:center}
+.tech{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.6}
+
+/* ---------- Passeports ---------- */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:18px}
+@media(max-width:560px){.pgrid{grid-template-columns:1fr}}
+.pcard{border:1px solid var(--line);border-radius:16px;background:#fff;overflow:hidden}
+.pcard-head{padding:18px 20px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line)}
+.pcard-head h3{margin:0;font-size:18px}.pcard-body{padding:18px 20px}
+.derive{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:10px 12px;margin-bottom:16px;font-size:12.5px}
+.derive .op{background:var(--green);color:#fff;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.facts div{background:var(--soft);border-radius:12px;padding:10px 12px}.facts small{display:block;color:var(--muted);font-size:11px}
+.facts b{font-size:14.5px}
+.integ{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;border-radius:12px;padding:12px 14px;margin-bottom:18px;font-size:12.5px}
+.integ.ok{background:#e9f5ee}.integ.ko{background:#fbecec}
+.tl{position:relative;margin-left:8px;padding-left:22px;border-left:2px solid #d3e3dc}
+.tl-item{position:relative;padding:0 0 16px}
+.tl-item::before{content:"";position:absolute;left:-29px;top:3px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--green)}
+.tl-item.first::before{background:var(--green)}
+.tl-item .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tl-item .h b{font-size:14px}
+
+.vin-search{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.vin-search input{flex:1 1 320px;padding:11px 14px;border:1px solid #d5dfdb;border-radius:10px;font-size:14px;font-family:ui-monospace,Consolas,monospace;text-transform:uppercase}
+.vin-search input::placeholder{text-transform:none;font-family:inherit}
+
+/* ---------- Acteurs ---------- */
+.keys{display:flex;align-items:center;gap:0;flex-wrap:wrap;margin:14px 0 4px}
+.key{border-radius:12px;padding:12px 14px;min-width:150px}
+.key small{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px}
+.key.k1{background:#fbecec;color:#7d2424}.key.k2{background:#eef1f0}.key.k3{background:#e4f3ea;color:#145c3f}
+.karr{flex:0 0 120px;text-align:center;font-size:11px;color:var(--muted);padding:0 6px}.karr div{font-size:20px;color:#9dbdb1}
+.agrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:20px}
+.acard{border:1px solid var(--line);border-radius:16px;padding:18px;background:#fff}
+.acard-top{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.avatar-l{width:46px;height:46px;border-radius:50%;background:var(--mint);color:var(--green);display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+.acard dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;margin:0;font-size:13px}.acard dt{color:var(--muted)}.acard dd{margin:0}
+.empty{padding:26px;text-align:center;color:var(--muted)}
+</style>{% endblock %}
+{% block content %}<div class="xp">
+<div class="page-heading"><div><div class="eyebrow">DÉMONSTRATION TECHNIQUE</div><h1>Explorateur blockchain<span>.</span></h1>
+<p>Ce que contient réellement votre blockchain locale, décodé et relié aux données d'AutoProof. Lecture seule : rien n'est envoyé.</p></div></div>
+
+{% if erreur %}<section class="panel"><div class="verdict ko"><span class="big">!</span><div><strong>{{ erreur }}</strong>Lancez <span class="hx">npm run node</span> dans le dossier <span class="hx">chain</span>, puis rechargez la page.</div></div></section>
+{% else %}
+
+<div class="xp-kpis">
+<div class="kpi"><span class="kpi-ico">⛓</span><div><small>Bloc actuel</small><strong>n° {{ reseau.bloc }}</strong></div></div>
+<div class="kpi"><span class="kpi-ico">🌐</span><div><small>Réseau</small><strong>{{ reseau.chain_id }}</strong> <span class="muted small">{{ reseau.client }}</span></div></div>
+<div class="kpi"><span class="kpi-ico">📜</span><div><small>Contrat PasseportVehicule</small><span class="hx" title="{{ reseau.contrat }}">{{ reseau.contrat|court:8 }}</span> {% if reseau.code_present %}<span class="chip ok">✓ déployé</span>{% else %}<span class="chip ko">✗ absent</span>{% endif %}</div></div>
+<div class="kpi"><span class="kpi-ico">🚗</span><div><small>Passeports certifiés</small><strong>{{ reseau.passeports }}</strong></div></div>
+</div>
+
+<nav class="xp-tabs">
+<a href="?onglet=transactions" class="{% if onglet == 'transactions' %}on{% endif %}"><b>① Blocs &amp; transactions</b><span>Ce qui a été écrit, décodé</span></a>
+<a href="?onglet=passeports" class="{% if onglet == 'passeports' %}on{% endif %}"><b>② Passeports</b><span>Historique gravé par véhicule</span></a>
+<a href="?onglet=acteurs" class="{% if onglet == 'acteurs' %}on{% endif %}"><b>③ Adresses &amp; rôles</b><span>Qui a le droit de faire quoi</span></a>
+</nav>
+
+{% if onglet == 'transactions' %}
+<!-- ================= ① BLOCS ================= -->
+<section class="panel">
+<div class="sec-title"><span class="sec-num">⛓</span><h2>La chaîne de blocs</h2></div>
+<p class="lead">Chaque cube est un bloc. Il contient le <strong>hash du bloc précédent</strong> : modifier un bloc ancien changerait son hash et casserait tous les liens suivants. Cliquez sur un bloc pour voir son contenu.</p>
+<div class="btimeline">
+{% for b in blocs reversed %}{% if not forloop.first %}<span class="blink"></span>{% endif %}
+<a class="bcube {% if b.numero == 0 %}genesis{% endif %}" href="#bloc-{{ b.numero }}"><span class="small muted">bloc</span><b>{{ b.numero }}</b>
+<span class="dots">{% for t in b.transactions %}<span class="dot cat cat-{{ t.categorie }}"></span>{% empty %}<span class="small muted">vide</span>{% endfor %}</span></a>
+{% endfor %}
+</div>
+<div class="cats"><span><i class="dot cat cat-deploiement"></i>Déploiement</span><span><i class="dot cat cat-role"></i>Rôles</span><span><i class="dot cat cat-passeport"></i>Passeport</span><span><i class="dot cat cat-evenement"></i>Événement</span><span><i class="dot cat cat-cession"></i>Cession</span></div>
+</section>
+
+{% for b in blocs %}
+<div class="block" id="bloc-{{ b.numero }}">
+<div class="block-head"><div class="block-badge">#{{ b.numero }}</div>
+<div class="block-meta"><div><small>Date</small>{{ b.date }}</div><div><small>Hash de ce bloc</small><span class="hx" title="{{ b.hash }}">{{ b.hash|court:12 }}</span></div><div><small>⟵ Hash du bloc précédent</small>{% if b.numero %}<a class="hx" href="#bloc-{{ b.numero|add:'-1' }}" title="{{ b.parent }}">{{ b.parent|court:12 }}</a>{% else %}<span class="muted">bloc d'origine (genesis)</span>{% endif %}</div></div>
+<span class="chip grey">{{ b.transactions|length }} transaction{{ b.transactions|length|pluralize }}</span></div>
+<div class="block-body">
+{% for t in b.transactions %}
+<details class="tx cat-{{ t.categorie }}" {% if forloop.parentloop.first %}open{% endif %}>
+<summary><span class="tx-ico">{% if t.categorie == 'deploiement' %}🚀{% elif t.categorie == 'role' %}🎖{% elif t.categorie == 'evenement' %}🔧{% elif t.categorie == 'cession' %}🤝{% else %}🚗{% endif %}</span>
+<div><div class="ttl">{{ t.fonction.nom }}{% if t.detail %} · {{ t.detail }}{% endif %}{% if t.nb_lot %} · {{ t.nb_lot }} comptes{% endif %}</div>
+<div class="sub">par <b>{{ t.de.nom }}</b>{% if t.vehicule %} · {{ t.vehicule }}{% endif %}</div></div>
+<div style="display:flex;gap:8px;align-items:center">{% if t.statut %}<span class="chip ok">✓ réussie</span>{% else %}<span class="chip ko">✗ refusée</span>{% endif %}<span class="chev">›</span></div></summary>
+<div class="tx-body">
+<div class="actors">
+<div class="actor"><small>Signée par</small><b>{{ t.de.nom }}</b><span class="muted small">{{ t.de.role }}</span><div class="hx" title="{{ t.de.adresse }}">{{ t.de.adresse|court:10 }}</div></div>
+<div class="arr"><div>➜</div>transaction n° {{ t.nonce }}<br>de ce compte · {{ t.gaz }} gaz</div>
+<div class="actor">{% if t.vers %}<small>Envoyée au</small><b>{{ t.vers.nom }}</b><div class="hx" title="{{ t.vers.adresse }}">{{ t.vers.adresse|court:10 }}</div>{% else %}<small>Crée le contrat à l'adresse</small><div class="hx">{{ t.contrat_cree }}</div><span class="muted small">{{ t.taille_donnees }} octets de code envoyés</span>{% endif %}</div>
+</div>
+</div></details>
+{% empty %}<p class="muted small">Bloc sans transaction.</p>{% endfor %}
+</div></div>
+{% endfor %}
+
+{% elif onglet == 'passeports' %}
+<!-- ================= ② PASSEPORTS ================= -->
+<section class="panel" style="padding-bottom:20px">
+<div class="sec-title"><span class="sec-num">🚗</span><h2>Les passeports tels que le contrat les voit</h2></div>
+<p class="lead">Toutes les valeurs ci-dessous sont lues <strong>directement dans le contrat</strong>, puis comparées à ce que Django a enregistré. Si quelqu'un modifiait la base, la concordance passerait au rouge.</p>
+<form method="get" class="vin-search"><input type="hidden" name="onglet" value="passeports">
+<input type="search" name="vin" value="{{ recherche_vin }}" placeholder="Rechercher par VIN (complet ou partiel)…" aria-label="Rechercher par VIN" autocomplete="off">
+<button class="button primary" type="submit">Rechercher</button>
+{% if recherche_vin %}<a class="button secondary" href="?onglet=passeports">Effacer</a>{% endif %}
+</form>
+{% if recherche_vin %}<p class="small muted" style="margin:10px 0 0">{{ passeports|length }} passeport{{ passeports|length|pluralize }} pour « {{ recherche_vin }} »</p>{% endif %}
+</section>
+<div class="pgrid">
+{% for p in passeports %}
+<article class="pcard">
+<div class="pcard-head"><div><h3>{{ p.voiture.marque }} {{ p.voiture.modele }}</h3><span class="muted small">VIN {{ p.voiture.vin }}</span></div>
+{% if not p.existe %}<span class="chip ko">✗ absent du contrat</span>{% elif p.concordance %}<span class="chip ok">✓ intègre</span>{% else %}<span class="chip ko">≠ écart</span>{% endif %}</div>
+<div class="pcard-body">
+<div class="derive"><span>« {{ p.voiture.vin }} »</span><span class="op">SHA-256</span><span>➜</span><span class="hx" title="{{ p.id }}">{{ p.id|court:10 }}</span><span class="muted">identifiant sur la chaîne</span></div>
+{% if not p.existe %}<p class="muted">Ce passeport n'est pas inscrit sur le contrat actuel. Il peut être restauré depuis sa fiche.</p>
+{% else %}
+<div class="facts"><div><small>Propriétaire</small><b>{{ p.proprietaire.nom }}</b><div class="hx small" title="{{ p.proprietaire.adresse }}">{{ p.proprietaire.adresse|court:8 }}</div></div>
+<div><small>Kilométrage certifié</small><b>{{ p.kilometrage }} km</b></div>
+<div><small>Événements</small><b>{{ p.historique|length }}</b></div></div>
+<div class="integ {% if p.concordance %}ok{% else %}ko{% endif %}">
+<span>⛓ Contrat</span><span class="hx" title="0x{{ p.empreinte_chaine }}">0x{{ p.empreinte_chaine|court:14 }}</span>
+<span>🗄 Django</span><span class="hx" title="0x{{ p.empreinte_django }}">{% if p.empreinte_django %}0x{{ p.empreinte_django|court:14 }}{% else %}—{% endif %}</span>
+<span></span><b style="color:{% if p.concordance %}var(--ok){% else %}var(--ko){% endif %}">{% if p.concordance %}✓ Empreintes identiques : la base n'a pas été altérée{% else %}✗ Empreintes différentes{% endif %}</b></div>
+<h3>Historique gravé</h3>
+<div class="tl">
+{% for h in p.historique %}<div class="tl-item {% if forloop.first %}first{% endif %}">
+<div class="h"><b>{{ h.type }}</b><span class="chip grey">{{ h.kilometrage }} km</span>{% if h.django %}<span class="chip ok">✓ relié à Django</span>{% endif %}{% if h.document %}<span class="chip">📎 document</span>{% endif %}</div>
+<div class="small muted">{{ h.date }} · signé par <b>{{ h.auteur.nom }}</b> <span class="hx" title="{{ h.auteur.adresse }}">{{ h.auteur.adresse|court:6 }}</span></div>
+<div class="small">empreinte <span class="hx" title="0x{{ h.empreinte }}">0x{{ h.empreinte|court:10 }}</span>{% if h.django and h.django.description %} · <span class="muted">« {{ h.django.description|truncatechars:50 }} » (privé)</span>{% endif %}</div>
+</div>{% endfor %}
+</div>
+{% endif %}
+</div></article>
+{% empty %}<div class="panel empty">{% if recherche_vin %}Aucun passeport ne correspond au VIN « {{ recherche_vin }} ».{% else %}Aucun véhicule.{% endif %}</div>{% endfor %}
+</div>
+
+{% elif onglet == 'acteurs' %}
+<!-- ================= ③ ACTEURS ================= -->
+<div class="agrid" style="margin-top:0">
+{% for a in acteurs %}
+<div class="acard">
+<div class="acard-top"><span class="avatar-l">{{ a.utilisateur.username|first|upper }}</span><div><b>{{ a.utilisateur.username }}</b><div class="small muted">{{ a.utilisateur.get_role_display }}</div></div></div>
+<dl>
+<dt>Adresse</dt><dd class="hx" title="{{ a.adresse }}">{{ a.adresse|court:10 }}</dd>
+<dt>Rôle sur la chaîne</dt><dd>{% if a.est_admin_contrat %}<span class="chip">👑 administrateur du contrat</span> {% endif %}{% for r in a.roles_chaine %}<span class="chip ok">{{ r }}</span> {% empty %}{% if not a.est_admin_contrat %}<span class="chip grey">aucun</span>{% endif %}{% endfor %}</dd>
+<dt>Transactions</dt><dd>{{ a.transactions }} envoyée{{ a.transactions|pluralize }}</dd>
+<dt>Solde</dt><dd>{{ a.solde }} ETH <span class="muted small">(de test)</span></dd>
+</dl>
+</div>
+{% endfor %}
+</div>
+<p class="small muted" style="margin-top:16px">Chaque transaction coûte un peu de « gaz », payé en ETH : c'est pour ça que les soldes baissent légèrement. Sur ce réseau local, l'ETH n'a aucune valeur.</p>
+{% endif %}
+{% endif %}
+</div>{% endblock %}

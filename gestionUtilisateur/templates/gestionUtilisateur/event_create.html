@@ -1,0 +1,63 @@
+﻿{% load static %}
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nouvel evenement - AutoProof</title><link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}"></head>
+<body>
+  <main class="content create-content">
+    <div class="welcome-row create-heading"><div><p class="eyebrow">TRACABILITE VEHICULE</p><h1>Nouvel evenement<span>.</span></h1><p class="intro">{{ voiture.marque }} {{ voiture.modele }} &middot; VIN {{ voiture.vin }}</p></div></div>
+    <form method="post" enctype="multipart/form-data" class="create-user-form" id="event-form" data-contract="{{ contrat_blockchain }}" data-wallet="{{ wallet }}" data-vin="{{ voiture.vin }}" data-actor="{{ acteur }}" data-current-hash="{{ empreinte_globale_actuelle }}" data-current-mileage="{{ kilometrage_actuel }}" data-chain-id="{{ voiture.chain_id }}">
+      {% csrf_token %}{{ form.transaction_hash }}{{ form.nonce }}
+      {% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
+      <section class="form-section"><div class="form-section-title"><span>01</span><div><h2>Evenement certifie</h2><p>Le contrat conserve les empreintes et le kilometrage, pas les details prives.</p></div></div><div class="form-grid">
+        {% for field in form %}{% if field.name != 'transaction_hash' and field.name != 'nonce' %}<div class="field-wrap {% if field.name == 'description' or field.name == 'document' %}field-wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<b>*</b>{% endif %}</label>{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endif %}{% endfor %}
+      </div><p class="security-note">Le justificatif est conservé dans le dossier privé du véhicule après confirmation. Seule son empreinte SHA-256 est inscrite sur la blockchain.</p></section>
+      <div class="form-actions"><a class="cancel-button" href="{% url 'gestionUtilisateur:car_detail' voiture.pk %}">Annuler</a><button class="primary-button" id="submit-event" type="submit" {% if not contrat_blockchain %}disabled{% endif %}>Signer et enregistrer</button></div>
+    </form>
+  </main>
+  <script>
+    const form = document.getElementById('event-form');
+    form.addEventListener('submit', async event => {
+      if (form.dataset.submitted === 'true') return;
+      event.preventDefault();
+      const button = document.getElementById('submit-event');
+      try {
+        if (!window.ethereum) throw new Error('MetaMask est requis pour signer cette transaction.');
+        const [from] = await window.ethereum.request({method: 'eth_requestAccounts'});
+        if (from.toLowerCase() !== form.dataset.wallet.toLowerCase()) throw new Error('Connectez le portefeuille verifie de votre compte.');
+        const chainId = Number.parseInt(await window.ethereum.request({method: 'eth_chainId'}), 16);
+        if (chainId !== Number(form.dataset.chainId)) throw new Error('Selectionnez le meme reseau que le vehicule.');
+        const type = document.getElementById('id_type_evenement').value;
+        const types = {entretien: 1, reparation: 2, controle: 3, sinistre: 4, remplacement_piece: 5, exportation: 7, kilometrage: 9, autre: 9};
+        if (!(type in types)) throw new Error('Type evenement non reconnu par le contrat.');
+        const kmField = document.getElementById('id_kilometrage').value;
+        const kilometrage = kmField === '' ? Number(form.dataset.currentMileage) : Number(kmField);
+        const kilometragePayload = kmField === '' ? null : kilometrage;
+        const description = document.getElementById('id_description').value.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+        const documentFile = document.getElementById('id_document').files[0];
+        let empreinte_document = '';
+        if (documentFile) {
+          if (documentFile.size > 10 * 1024 * 1024) throw new Error('Le document depasse la limite de 10 Mo.');
+          empreinte_document = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await documentFile.arrayBuffer())), b => b.toString(16).padStart(2, '0')).join('');
+        }
+        const sha = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), b => b.toString(16).padStart(2, '0')).join('');
+        const nonce = crypto.randomUUID();
+        const payload = {acteur: form.dataset.actor, description, empreinte_document, kilometrage: kilometragePayload, nonce, type, vin: form.dataset.vin.trim().toUpperCase()};
+        const proofHash = await sha(JSON.stringify(payload));
+        const vinHash = await sha(form.dataset.vin.trim().toUpperCase());
+        const globalPayload = {empreinte_evenement: proofHash, empreinte_precedente: form.dataset.currentHash, kilometrage};
+        const globalHash = await sha(JSON.stringify(globalPayload));
+        const word = value => BigInt(value).toString(16).padStart(64, '0');
+        const documentHashWord = empreinte_document || '0'.repeat(64);
+        const data = '0xb7165ec6' + vinHash + word(types[type]) + proofHash + documentHashWord + word(kilometrage) + globalHash;
+        button.disabled = true; button.textContent = 'Confirmez dans MetaMask...';
+        // 2M is comfortably above this small storage/event call and below
+        // Hardhat Osaka's 16,777,216 per-transaction cap.
+        const hash = await window.ethereum.request({method: 'eth_sendTransaction', params: [{from, to: form.dataset.contract, data, gas: '0x1E8480'}]});
+        document.getElementById('id_transaction_hash').value = hash;
+        document.getElementById('id_nonce').value = nonce;
+        form.dataset.submitted = 'true'; form.submit();
+      } catch (error) { button.disabled = false; button.textContent = 'Signer et enregistrer'; window.alert(error.message); }
+    });
+  </script>
+</body>
+</html>

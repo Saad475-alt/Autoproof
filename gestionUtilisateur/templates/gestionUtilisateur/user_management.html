@@ -1,0 +1,170 @@
+{% load static navigation %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestion des utilisateurs — AutoProof</title>
+  <link rel="stylesheet" href="{% static 'gestionUtilisateur/dashboard.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'gestionUtilisateur:dashboard' %}"><span class="brand-mark">↗</span><span class="brand-name">autoproof<small>PASSEPORT VÉHICULE</small></span></a>
+      {% menu_principal %}
+      <div class="sidebar-bottom"><div class="side-note"><span>⬡</span><strong>Rôles de la plateforme</strong><p>Les habilitations définissent les opérations accessibles à chaque profil.</p></div><p class="side-foot">© 2026 AutoProof · Administration</p></div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar"><div class="crumb">Administration <span>›</span> Gestion des utilisateurs</div><div class="user-menu"><span class="status-dot"></span><span class="role-pill">Administrateur</span><a class="logout" href="{% url 'gestionUtilisateur:dashboard' %}">Mon espace</a></div></header>
+      <section class="content">
+        <div class="welcome-row"><div><p class="eyebrow">COMPTES & HABILITATIONS</p><h1>Gestion des utilisateurs<span class="greeting-dot">.</span></h1><p class="intro">Vérifiez les demandes de rôle et validez les comptes avant leur activation.</p></div><a class="primary-button" href="{% url 'gestionUtilisateur:registration_requests' %}"><span>&#10003;</span> Demandes en attente ({{ inscriptions_a_valider }})</a></div>
+        {% for message in messages %}<div class="success-message">{{ message }}</div>{% endfor %}
+
+        <div class="stats-grid">
+          <article class="stat-card"><span class="stat-icon mint">♙</span><p>COMPTES ENREGISTRÉS</p><strong>{{ total_utilisateurs }}</strong><small>Tous les profils de la plateforme</small></article>
+          <article class="stat-card"><span class="stat-icon blue">✓</span><p>COMPTES ACTIFS</p><strong>{{ utilisateurs_actifs }}</strong><small>Comptes autorisés à se connecter</small></article>
+          <article class="stat-card"><span class="stat-icon cream">⬡</span><p>RÔLES UTILISÉS</p><strong>{{ roles_utilises }}</strong><small>Sur les {{ roles|length }} profils prévus</small></article>
+        </div>
+
+        <section class="panel user-list-panel">
+          <div class="panel-heading"><div><p class="eyebrow">ONBOARDING BLOCKCHAIN</p><h2>Rôles des organisations</h2></div><span class="tag">{{ nombre_roles_en_attente }} en attente</span></div>
+          <p class="intro">Seules les organisations vérifiées (constructeur, garage, contrôle, assureur) dont le portefeuille est vérifié reçoivent un rôle on-chain. Les propriétaires n’en ont pas besoin. Les rôles sont publiés par lots de 50 maximum : une signature MetaMask par lot.</p>
+          {% if not nombre_roles_en_attente %}<p><small>Aucun rôle en attente de publication.</small></p>
+          {% elif not contrat_blockchain or not administrateur_contrat_configure %}<p><small>Configurez les adresses du contrat et de son administrateur.</small></p>
+          {% else %}<button class="primary-button" id="publish-batch" type="button" data-url="{% url 'gestionUtilisateur:role_batch_publish' %}">Publier tous les rôles en attente ({{ nombre_roles_en_attente }} compte{{ nombre_roles_en_attente|pluralize }}, {{ lots_roles_en_attente|length }} lot{{ lots_roles_en_attente|length|pluralize }})</button>{% endif %}
+        </section>
+        {{ lots_roles_en_attente|json_script:"lots-roles" }}
+
+        <section class="panel user-list-panel">
+          <div class="panel-heading"><div><p class="eyebrow">ANNUAIRE</p><h2>Comptes utilisateurs</h2></div><span class="tag">{{ page_obj.paginator.count }} résultat{{ page_obj.paginator.count|pluralize }}</span></div>
+          <form class="user-filters" method="get">
+            <label class="search-box"><span>⌕</span><input type="search" name="q" value="{{ recherche }}" placeholder="Rechercher un nom, identifiant ou e-mail…" aria-label="Rechercher un utilisateur"></label>
+            <select name="role" aria-label="Filtrer par rôle"><option value="">Tous les rôles</option>{% for value,label in roles %}<option value="{{ value }}" {% if role_filtre == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            <select name="statut" aria-label="Filtrer par statut"><option value="">Tous les statuts</option><option value="actif" {% if statut_filtre == 'actif' %}selected{% endif %}>Actif</option><option value="inactif" {% if statut_filtre == 'inactif' %}selected{% endif %}>Désactivé</option></select>
+            <button class="outlined-button" type="submit">Filtrer</button>
+          </form>
+          <div class="table-scroll"><table class="user-table"><thead><tr><th>UTILISATEUR</th><th>RÔLE</th><th>DATE D’INSCRIPTION</th><th>STATUT</th><th></th></tr></thead><tbody>
+            {% for compte in page_obj %}<tr>
+              <td><div class="table-person"><span class="avatar">{{ compte.first_name|default:compte.username|slice:":1"|upper }}</span><span><strong>{{ compte.get_full_name|default:compte.username }}</strong><small>{{ compte.email|default:"E-mail non renseigné" }}</small></span></div></td>
+              <td><span class="role-cell">{% if compte.is_superuser %}Administrateur{% else %}{{ compte.get_role_display }}{% endif %}</span></td>
+              <td class="date-cell">{{ compte.date_joined|date:"d/m/Y" }}</td>
+              <td><span class="account-status {% if compte.is_active %}is-active{% else %}is-disabled{% endif %}"><i></i>{% if not compte.role_valide %}À valider{% elif compte.is_active %}Actif{% else %}Désactivé{% endif %}</span></td>
+              <td class="action-cell">
+                {% if peut_editer_administrateurs or compte.role != 'administrateur' %}<a class="row-action" href="{% url 'gestionUtilisateur:user_edit' compte.pk %}">{% if not compte.role_valide %}Vérifier / valider{% else %}Modifier{% endif %} <span>&rarr;</span></a>{% else %}<span class="row-action">Protege</span>{% endif %}<br>
+                <small>
+                  {% if compte.role == 'proprietaire' %}
+                    {% if compte.portefeuille_verifie %}Portefeuille verifie : aucun role a publier{% else %}Portefeuille a verifier par le proprietaire{% endif %}
+                  {% elif compte.role_publication_ancienne %}Role a republier sur le contrat actuel
+                  {% elif compte.role_blockchain_id and compte.role_blockchain_id != compte.role_evm_id %}
+                    {% if contrat_blockchain and administrateur_contrat_configure %}<button class="sync-role" type="button" data-url="{% url 'gestionUtilisateur:role_sync' compte.pk %}" data-address="{{ compte.adresse_blockchain }}" data-role="{{ compte.role_evm_id|default:'0' }}" data-old-role="{{ compte.role_blockchain_id }}" data-active="{% if compte.is_active and compte.role_evm_id %}true{% else %}false{% endif %}">{% if compte.role_evm_id and compte.is_active %}Mettre a jour le role (revoque l ancien role){% else %}Revoquer le role precedent{% endif %}</button>{% else %}Configurez les adresses du contrat et de son administrateur{% endif %}
+                  {% elif not compte.role_evm_id %}
+                    {% if compte.role == 'administrateur' or compte.is_superuser %}Administrateur du contrat : portefeuille de deploiement{% else %}Role gere dans AutoProof{% endif %}
+                  {% elif compte.role_blockchain_id == 0 and compte.is_active and compte.role_valide and compte.portefeuille_verifie and not compte.organisation_conforme %}Organisation a verifier avant publication
+                  {% elif not compte.role_valide %}Role a verifier avant activation
+                  {% elif not compte.portefeuille_verifie %}Portefeuille a verifier
+                  {% elif not compte.is_active and not compte.role_blockchain_id %}Compte sans role actif sur la chaine
+                  {% elif compte.is_active and compte.role_publie_sur_contrat %}Role publie sur la chaine
+                  {% elif contrat_blockchain and administrateur_contrat_configure %}
+                    <button class="sync-role" type="button" data-url="{% url 'gestionUtilisateur:role_sync' compte.pk %}" data-address="{{ compte.adresse_blockchain }}" data-role="{{ compte.role_evm_id|default:'0' }}" data-old-role="{{ compte.role_blockchain_id }}" data-active="{{ compte.is_active|yesno:'true,false' }}">{% if compte.is_active %}Publier / mettre a jour le role{% else %}Revoquer le role sur la chaine{% endif %}</button>
+                  {% else %}Configurez les adresses du contrat et de son administrateur{% endif %}
+                </small>
+              </td>
+            </tr>{% empty %}<tr><td colspan="5"><div class="empty-users"><span>⌕</span><strong>Aucun utilisateur trouvé</strong><small>Modifiez les filtres ou créez un nouveau compte.</small></div></td></tr>{% endfor %}
+          </tbody></table></div>
+          {% if page_obj.paginator.num_pages > 1 %}<div class="pagination"><span>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</span><div>{% if page_obj.has_previous %}<a href="?q={{ recherche|urlencode }}&role={{ role_filtre|urlencode }}&statut={{ statut_filtre|urlencode }}&page={{ page_obj.previous_page_number }}">← Précédent</a>{% endif %}{% if page_obj.has_next %}<a href="?q={{ recherche|urlencode }}&role={{ role_filtre|urlencode }}&statut={{ statut_filtre|urlencode }}&page={{ page_obj.next_page_number }}">Suivant →</a>{% endif %}</div></div>{% endif %}
+        </section>
+        <div class="info-strip"><span>ⓘ</span><p>Les rôles métier sont inscrits dans le contrat après signature du portefeuille administrateur. Les données personnelles restent en base et ne sont jamais écrites sur la chaîne.</p></div>
+        <footer>AutoProof <span>·</span> Gestion des comptes et des rôles</footer>
+      </section>
+    </main>
+  </div>
+  <script>
+    const batchButton = document.getElementById('publish-batch');
+    if (batchButton) batchButton.addEventListener('click', async () => {
+      const original = batchButton.textContent;
+      const lots = JSON.parse(document.getElementById('lots-roles').textContent);
+      try {
+        if (!window.ethereum) throw new Error('MetaMask est requis.');
+        if (!{{ portefeuille_admin_verifie|yesno:'true,false' }}) throw new Error('Liez dabord le portefeuille administrateur dans Mon profil.');
+        if (!{{ portefeuille_admin_autorise|yesno:'true,false' }}) throw new Error('Le portefeuille lie doit etre celui qui a deploye le contrat.');
+        const [from] = await window.ethereum.request({method: 'eth_requestAccounts'});
+        if (from.toLowerCase() !== '{{ portefeuille_admin|lower }}') throw new Error('Connectez le portefeuille administrateur verifie.');
+        const chainId = Number.parseInt(await window.ethereum.request({method: 'eth_chainId'}), 16);
+        if (chainId !== Number('{{ blockchain_chain_id }}')) throw new Error('Selectionnez le reseau Hardhat Local (31337).');
+        const csrf = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+        const word = value => BigInt(value).toString(16).padStart(64, '0');
+        const addressWord = value => value.slice(2).toLowerCase().padStart(64, '0');
+        batchButton.disabled = true;
+        for (const [index, lot] of lots.entries()) {
+          // ABI : definirRolesEnLot(address[] comptes, uint8[] roles, bool[] actifs)
+          const n = lot.length;
+          const arraySize = 32 * (n + 1);
+          const data = '0x{{ selector_roles_en_lot }}'
+            + word(96) + word(96 + arraySize) + word(96 + 2 * arraySize)
+            + word(n) + lot.map(item => addressWord(item.address)).join('')
+            + word(n) + lot.map(item => word(item.role)).join('')
+            + word(n) + lot.map(() => word(1)).join('');
+          batchButton.textContent = `Lot ${index + 1}/${lots.length} : confirmez dans MetaMask...`;
+          const transactionHash = await window.ethereum.request({method: 'eth_sendTransaction', params: [{from, to: '{{ contrat_blockchain }}', data}]});
+          batchButton.textContent = `Lot ${index + 1}/${lots.length} : verification...`;
+          const response = await fetch(batchButton.dataset.url, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+            body: JSON.stringify({transaction_hash: transactionHash, utilisateurs: lot.map(item => item.id)})
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(`Lot ${index + 1} : ${result.error || 'verification echouee.'}`);
+        }
+        window.location.reload();
+      } catch (error) {
+        batchButton.disabled = false;
+        batchButton.textContent = original;
+        window.alert(error.message);
+      }
+    });
+
+    document.querySelectorAll('.sync-role').forEach(button => button.addEventListener('click', async () => {
+      const original = button.textContent;
+      try {
+        if (!window.ethereum) throw new Error('MetaMask est requis.');
+        if (!{{ portefeuille_admin_verifie|yesno:'true,false' }}) throw new Error('Liez dabord le portefeuille administrateur dans Mon profil.');
+        if (!{{ portefeuille_admin_autorise|yesno:'true,false' }}) throw new Error('Le portefeuille lie doit etre celui qui a deploye le contrat.');
+        const accounts = await window.ethereum.request({method: 'eth_requestAccounts'});
+        const from = accounts[0];
+        if (from.toLowerCase() !== '{{ portefeuille_admin|lower }}') throw new Error('Connectez le portefeuille administrateur verifie.');
+        const chainId = Number.parseInt(await window.ethereum.request({method: 'eth_chainId'}), 16);
+        if (chainId !== Number('{{ blockchain_chain_id }}')) throw new Error('Selectionnez le reseau Hardhat Local (31337).');
+        const address = button.dataset.address.slice(2).toLowerCase().padStart(64, '0');
+        const word = value => BigInt(value).toString(16).padStart(64, '0');
+        const active = button.dataset.active === 'true';
+        const nextRole = Number(button.dataset.role);
+        const previousRole = Number(button.dataset.oldRole);
+        const csrf = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+        button.disabled = true;
+        const sendRole = async (roleId, enabled) => {
+          button.textContent = enabled ? 'Confirmez attribution dans MetaMask...' : 'Confirmez la revocation dans MetaMask...';
+          const data = '0xdecd17bc' + address + word(roleId) + word(enabled ? 1 : 0);
+          const transactionHash = await window.ethereum.request({method: 'eth_sendTransaction', params: [{from, to: '{{ contrat_blockchain }}', data}]});
+          button.textContent = 'Verification de la transaction...';
+          const response = await fetch(button.dataset.url, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+            body: JSON.stringify({transaction_hash: transactionHash, role_id: roleId, active: enabled})
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Verification de transaction echouee.');
+        };
+        if (previousRole && (!active || previousRole !== nextRole)) await sendRole(previousRole, false);
+        if (active && nextRole) await sendRole(nextRole, true);
+        window.location.reload();
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = original;
+        window.alert(error.message);
+      }
+    }));
+  </script>
+</body>
+</html>
+
